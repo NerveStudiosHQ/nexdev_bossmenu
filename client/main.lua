@@ -55,10 +55,14 @@ end
 RegisterNetEvent('nex_bossmenu:syncLocations', function(list)
     Locations = list or {}
     rebuildBlips()
+    if rebuildTargets then rebuildTargets() end
 end)
 
 AddEventHandler('onResourceStop', function(name)
-    if name == GetCurrentResourceName() then clearBlips() end
+    if name == GetCurrentResourceName() then
+        clearBlips()
+        if clearTargets then clearTargets() end
+    end
 end)
 
 -- Poll the authoritative job from the server. Going to the server side means
@@ -77,6 +81,7 @@ CreateThread(function()
             lastName, lastGrade = name, grade
             TriggerServerEvent('nex_bossmenu:requestLocations')
             rebuildBlips()
+            if rebuildTargets then rebuildTargets() end
         end
 
         Wait(Config.JobPollMs or 2000)
@@ -130,7 +135,31 @@ local function drawArrowMarker(loc)
     )
 end
 
-CreateThread(function()
+-- ---------------------------------------------------------------------------
+-- Interaction mode (textui vs target)
+-- ---------------------------------------------------------------------------
+local function pickTargetBackend()
+    if GetResourceState('ox_target') == 'started' then return 'ox' end
+    if GetResourceState('qb-target') == 'started' then return 'qb' end
+    return nil
+end
+
+local function resolvedMode()
+    local m = (Config.Interaction and Config.Interaction.mode) or 'textui'
+    if m == 'target' and not pickTargetBackend() then
+        -- Soft fall back to textui so a misconfigured server still works.
+        return 'textui'
+    end
+    return m
+end
+
+-- Marker draw loop is shared by both modes; only the prompt logic differs.
+local function markerLoop(useTextUI)
+    local textCfg = (Config.Interaction and Config.Interaction.textui) or {}
+    local label   = textCfg.label   or '[E] Open Boss Menu'
+    local pos     = textCfg.position or 'right-center'
+    local keyCode = tonumber(textCfg.keyCode) or 38
+
     while true do
         local sleep = 1000
         local job = currentJob()
@@ -140,19 +169,142 @@ CreateThread(function()
             if loc and dist < (Config.DrawDistance or 15.0) then
                 sleep = 0
                 drawArrowMarker(loc)
-                if dist < (Config.InteractDistance or 1.6) then
-                    lib.showTextUI('[E] Open Boss Menu', { position = 'right-center' })
-                    if IsControlJustReleased(0, 38) then
+                if useTextUI then
+                    if dist < (Config.InteractDistance or 1.6) then
+                        lib.showTextUI(label, { position = pos })
+                        if IsControlJustReleased(0, keyCode) then
+                            lib.hideTextUI()
+                            OpenBossMenu(job.name, loc.label or job.label or job.name)
+                        end
+                    else
                         lib.hideTextUI()
-                        OpenBossMenu(job.name, loc.label or job.label or job.name)
                     end
-                else
-                    lib.hideTextUI()
                 end
             else
-                lib.hideTextUI()
+                if useTextUI then lib.hideTextUI() end
             end
+        else
+            if useTextUI then lib.hideTextUI() end
         end
         Wait(sleep)
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Target mode (ox_target / qb-target)
+-- ---------------------------------------------------------------------------
+local TargetZones = {} -- list of unique zone names we registered
+
+function clearTargets()
+    local backend = pickTargetBackend()
+    if not backend then TargetZones = {}; return end
+    for _, name in ipairs(TargetZones) do
+        if backend == 'ox' then
+            pcall(function() exports.ox_target:removeZone(name) end)
+        else
+            pcall(function() exports['qb-target']:RemoveZone(name) end)
+        end
+    end
+    TargetZones = {}
+end
+
+local function zoneName(loc) return ('nex_bossmenu:%d'):format(loc.id) end
+
+function rebuildTargets()
+    if resolvedMode() ~= 'target' then
+        clearTargets()
+        return
+    end
+
+    clearTargets()
+
+    local backend = pickTargetBackend()
+    if not backend then return end
+
+    local t = (Config.Interaction and Config.Interaction.target) or {}
+    local icon     = t.icon     or 'fas fa-briefcase'
+    local label    = t.label    or 'Open Boss Menu'
+    local distance = tonumber(t.distance) or 2.0
+    local radius   = tonumber(t.radius)   or 1.0
+
+    for _, loc in ipairs(Locations) do
+        local jobName  = loc.job
+        local jobLabel = loc.label or jobName
+        local name     = zoneName(loc)
+
+        -- We register a zone per location for every player regardless of
+        -- whether they currently match the job; canInteract gates the
+        -- option on each eye-target check. This means a player who gets
+        -- promoted into the job mid-session immediately gets the option
+        -- without us having to re-register zones on every job change.
+        if backend == 'ox' then
+            local ok = pcall(function()
+                exports.ox_target:addSphereZone({
+                    coords  = vec3(loc.x, loc.y, loc.z),
+                    radius  = radius,
+                    name    = name,
+                    debug   = false,
+                    options = {
+                        {
+                            icon        = icon,
+                            label       = label,
+                            distance    = distance,
+                            onSelect    = function()
+                                OpenBossMenu(jobName, jobLabel)
+                            end,
+                            canInteract = function()
+                                local j = currentJob()
+                                return j and j.name == jobName and isPlayerBoss(j)
+                            end,
+                        },
+                    },
+                })
+            end)
+            if ok then TargetZones[#TargetZones + 1] = name end
+        else
+            local ok = pcall(function()
+                exports['qb-target']:AddBoxZone(
+                    name,
+                    vector3(loc.x, loc.y, loc.z),
+                    radius * 2.0, radius * 2.0,
+                    {
+                        name    = name,
+                        heading = 0.0,
+                        minZ    = loc.z - 1.0,
+                        maxZ    = loc.z + 1.0,
+                    },
+                    {
+                        options = {
+                            {
+                                icon  = icon,
+                                label = label,
+                                action = function()
+                                    OpenBossMenu(jobName, jobLabel)
+                                end,
+                                canInteract = function()
+                                    local j = currentJob()
+                                    return j and j.name == jobName and isPlayerBoss(j)
+                                end,
+                            },
+                        },
+                        distance = distance,
+                    }
+                )
+            end)
+            if ok then TargetZones[#TargetZones + 1] = name end
+        end
+    end
+end
+
+-- Kick the right loop on boot. Mode is decided once at start; if a server
+-- swaps modes at runtime they need to restart the resource (consistent with
+-- how target zones / textui state are managed elsewhere).
+CreateThread(function()
+    -- Wait a tick so Config and target resources have finished loading.
+    Wait(500)
+    if resolvedMode() == 'target' then
+        markerLoop(false)
+    else
+        markerLoop(true)
     end
 end)

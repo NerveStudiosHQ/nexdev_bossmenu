@@ -22,6 +22,34 @@ Config.SocietyBackend = 'auto'
 Config.InteractDistance = 1.6
 Config.DrawDistance     = 15.0
 
+-- =========================================================================
+-- Interaction
+-- =========================================================================
+-- 'textui'  — classic ox_lib textUI prompt + key press (the default).
+-- 'target'  — register an eye-target zone on each location. Resource
+--             auto-detects ox_target first, then qb-target. If neither is
+--             started the resource falls back to 'textui'.
+-- Marker draw is unaffected — only the interaction prompt changes.
+Config.Interaction = {
+    mode = 'textui',
+
+    -- Used by 'textui' mode.
+    textui = {
+        key      = 'E',
+        keyCode  = 38,            -- INPUT_PICKUP (E by default)
+        label    = '[E] Open Boss Menu',
+        position = 'right-center', -- ox_lib textUI positions
+    },
+
+    -- Used by 'target' mode. Both ox_target and qb-target accept this shape.
+    target = {
+        icon     = 'fas fa-briefcase',
+        label    = 'Open Boss Menu',
+        distance = 2.0,           -- how close the eye-target activates
+        radius   = 1.0,           -- sphere zone radius around the marker
+    },
+}
+
 -- Boss menu marker — black-outlined white arrow that hovers above the floor.
 -- Marker type 2 is GTA's "chevron-down" arrow (the classic "press E here").
 -- We draw it twice on top of itself: once larger in black, once smaller in
