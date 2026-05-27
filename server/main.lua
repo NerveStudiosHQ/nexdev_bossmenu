@@ -1,188 +1,19 @@
--- =========================================================================
--- DB readers (no caching: every call hits the database)
--- =========================================================================
-
-local function getJobLabel(jobName)
-    local row = MySQL.single.await('SELECT label FROM jobs WHERE name = ?', { jobName })
-    return row and row.label or jobName
-end
-
-local function getEligibleJobs()
-    local rows = MySQL.query.await('SELECT name, label FROM jobs ORDER BY label ASC') or {}
-    local list = {}
-    for _, row in ipairs(rows) do
-        if not Config.JobBlacklist[row.name] then
-            list[#list + 1] = { name = row.name, label = row.label or row.name }
-        end
-    end
-    return list
-end
-
-local function jobExists(jobName)
-    local row = MySQL.single.await('SELECT name FROM jobs WHERE name = ?', { jobName })
-    return row ~= nil
-end
-
-local function getGradesForJob(jobName)
-    local rows = MySQL.query.await('SELECT grade, name, label, salary FROM job_grades WHERE job_name = ? ORDER BY grade ASC', { jobName }) or {}
-    local list = {}
-    for _, row in ipairs(rows) do
-        list[#list + 1] = {
-            grade  = tonumber(row.grade),
-            name   = row.name or '',
-            label  = row.label or row.name or ('Grade ' .. row.grade),
-            salary = tonumber(row.salary) or 0,
-        }
-    end
-    return list
-end
-
-local function getGradeRow(jobName, grade)
-    return MySQL.single.await(
-        'SELECT grade, name, label FROM job_grades WHERE job_name = ? AND grade = ?',
-        { jobName, tonumber(grade) }
-    )
-end
-
-local function isBossGradeName(name)
-    return name and Config.BossGradeNames[name] == true
-end
-
--- Boss check uses ESX's in-memory player object — that's the only state
--- that's guaranteed-fresh after /setjob. The `users` table is only written
--- on save (batched), so a player who just got promoted reads stale here
--- for several minutes if you go to the DB. We also prefer the grade_name
--- ESX has cached on self.job (set from gradeObject.name in setJob); only
--- fall back to a DB lookup of job_grades.name if for some reason it's
--- missing from the in-memory job table.
-local function isBoss(src, jobName)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer then return false end
-
-    local pjob = xPlayer.getJob()
-    if not pjob or pjob.name ~= jobName then return false end
-
-    local gradeName = pjob.grade_name
-    if not gradeName then
-        local row = getGradeRow(jobName, tonumber(pjob.grade))
-        gradeName = row and row.name
-    end
-
-    return isBossGradeName(gradeName)
-end
-
--- =========================================================================
--- Locations (boss_menu_locations table)
--- =========================================================================
-
-local function getAllLocations()
-    -- Join against jobs so the client always gets the current label.
-    -- COLLATE is forced because boss_menu_locations and jobs may have been
-    -- created with different default collations (utf8mb4_unicode_ci vs
-    -- utf8mb4_general_ci), which makes the equality comparison fail.
-    local rows = MySQL.query.await([[
-        SELECT l.id, l.job_name AS job, l.x, l.y, l.z, j.label
-        FROM boss_menu_locations l
-        LEFT JOIN jobs j
-               ON j.name COLLATE utf8mb4_general_ci = l.job_name COLLATE utf8mb4_general_ci
-        ORDER BY l.id ASC
-    ]]) or {}
-    local list = {}
-    for _, r in ipairs(rows) do
-        list[#list + 1] = {
-            id    = r.id,
-            job   = r.job,
-            label = r.label or r.job,
-            x     = r.x, y = r.y, z = r.z,
-        }
-    end
-    return list
-end
-
-local function broadcastLocations()
-    local list = getAllLocations()
-    -- Send to every currently-connected client explicitly. Using `-1` should
-    -- be equivalent, but iterating GetPlayers() is the defensive form: if a
-    -- player joins mid-broadcast or one client misses the wildcard event,
-    -- this still fans out to each known source individually.
-    local players = GetPlayers()
-    for i = 1, #players do
-        TriggerClientEvent('boss_menu:syncLocations', tonumber(players[i]), list)
-    end
-    print(('^3[boss_menu] Broadcast %d location(s) to %d player(s)^7'):format(#list, #players))
-end
-
--- =========================================================================
--- Society accounts (direct SQL on addon_account_data)
+-- ============================================================================
+-- nex_bossmenu — Server (locations + boss/admin callbacks)
+-- ============================================================================
+-- All framework-specific work goes through Bridge (bridge/server.lua). This
+-- file is concerned with:
+--   * the boss_menu_locations table (CRUD + broadcast)
+--   * gating callbacks on isBoss / isAdmin
+--   * forwarding hire / fire / promote / withdraw / deposit through the bridge
 --
--- Bypasses esx_addonaccount because that resource caches the account list
--- in memory at boot and won't recognise a society account inserted at
--- runtime. Reading/writing the underlying tables directly avoids the cache
--- entirely.
---
--- IMPORTANT: This script does NOT create society accounts anymore. The
--- single source of truth for "this society exists" is esx_jobsmanager's
--- createJob flow — when a job is created there, the addon_account /
--- addon_account_data rows are created alongside it. boss_menu only reads
--- and updates the rows; if a row is missing the boss menu reports the
--- account as missing instead of silently inserting a duplicate.
--- =========================================================================
+-- Society balance, employee lookup, and job mutation are all bridge calls so
+-- the resource works the same on ESX, QBCore, and QBX.
+-- ============================================================================
 
-local function accountFor(jobName)
-    return 'society_' .. jobName
-end
-
-local function getSocietyBalance(jobName)
-    local row = MySQL.single.await(
-        'SELECT money FROM addon_account_data WHERE account_name = ? AND owner IS NULL',
-        { accountFor(jobName) }
-    )
-    return row and tonumber(row.money) or 0
-end
-
--- Atomic add/subtract on the existing row. Returns true on success, false
--- if subtracting would overdraw OR if the society row doesn't exist yet
--- (meaning the job was created before esx_jobsmanager started seeding
--- societies — see migration SQL in /esx_jobsmanager/MIGRATION.md style).
-local function adjustSocietyBalance(jobName, delta)
-    local accName = accountFor(jobName)
-    if delta < 0 then
-        local affected = MySQL.update.await(
-            'UPDATE addon_account_data SET money = money + ? WHERE account_name = ? AND owner IS NULL AND money + ? >= 0',
-            { delta, accName, delta }
-        )
-        return (affected or 0) > 0
-    end
-    local affected = MySQL.update.await(
-        'UPDATE addon_account_data SET money = money + ? WHERE account_name = ? AND owner IS NULL',
-        { delta, accName }
-    )
-    return (affected or 0) > 0
-end
-
--- =========================================================================
--- Permission helpers
--- =========================================================================
-
-local function isAdmin(src)
-    if Config.Admin.acePermission and IsPlayerAceAllowed(src, Config.Admin.acePermission) then
-        return true
-    end
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if xPlayer and xPlayer.getGroup and Config.Admin.esxGroups[xPlayer.getGroup()] then
-        return true
-    end
-    return false
-end
-
-local function notify(src, msg, type)
-    TriggerClientEvent('ox_lib:notify', src, { title = 'Boss Menu', description = msg, type = type or 'inform' })
-end
-
--- =========================================================================
--- Boot / events
--- =========================================================================
-
+-- ---------------------------------------------------------------------------
+-- Schema
+-- ---------------------------------------------------------------------------
 local SCHEMA = [[
 CREATE TABLE IF NOT EXISTS `boss_menu_locations` (
     `id` INT NOT NULL AUTO_INCREMENT,
@@ -190,316 +21,404 @@ CREATE TABLE IF NOT EXISTS `boss_menu_locations` (
     `x` DOUBLE NOT NULL,
     `y` DOUBLE NOT NULL,
     `z` DOUBLE NOT NULL,
+    `label` VARCHAR(80) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     INDEX `idx_boss_menu_locations_job` (`job_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 ]]
 
--- Convert any pre-existing table to the ESX-standard collation so the JOIN
--- against `jobs` works without an explicit COLLATE clause.
 local SCHEMA_ALTER = [[
 ALTER TABLE `boss_menu_locations`
     CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ]]
 
+local function backfillLabelColumn()
+    -- Older versions of the schema (pre-4.0) did not have a label column.
+    -- ADD IF NOT EXISTS is MariaDB-only, so wrap it.
+    local _, _ = pcall(function()
+        MySQL.query.await('ALTER TABLE `boss_menu_locations` ADD COLUMN `label` VARCHAR(80) DEFAULT NULL')
+    end)
+end
+
 CreateThread(function()
     Wait(500)
     local ok, err = pcall(function()
         MySQL.query.await(SCHEMA)
-        MySQL.query.await(SCHEMA_ALTER)
+        pcall(function() MySQL.query.await(SCHEMA_ALTER) end)
+        backfillLabelColumn()
     end)
     if not ok then
-        print(('^1[boss_menu] Failed to ensure schema: %s^7'):format(tostring(err)))
+        print(('^1[nex_bossmenu] Schema bootstrap failed: %s^7'):format(tostring(err)))
     else
-        print('^2[boss_menu] Schema ready.^7')
+        print('^2[nex_bossmenu] Schema ready.^7')
     end
 end)
 
-RegisterNetEvent('boss_menu:requestLocations', function()
-    TriggerClientEvent('boss_menu:syncLocations', source, getAllLocations())
+-- ---------------------------------------------------------------------------
+-- Locations
+-- ---------------------------------------------------------------------------
+local function getAllLocations()
+    local rows = MySQL.query.await([[
+        SELECT id, job_name AS job, x, y, z, label
+        FROM boss_menu_locations
+        ORDER BY id ASC
+    ]]) or {}
+    for _, r in ipairs(rows) do
+        if not r.label or r.label == '' then
+            r.label = Bridge.GetJobLabel(r.job) or r.job
+        end
+    end
+    return rows
+end
+
+local function broadcastLocations()
+    local list = getAllLocations()
+    for _, src in ipairs(GetPlayers()) do
+        TriggerClientEvent('nex_bossmenu:syncLocations', tonumber(src), list)
+    end
+    print(('^3[nex_bossmenu] Broadcast %d location(s) to %d player(s)^7'):format(#list, #GetPlayers()))
+end
+
+RegisterNetEvent('nex_bossmenu:requestLocations', function()
+    local src = source
+    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
 end)
 
--- Authoritative job lookup. Client polls this every couple seconds and
--- uses the result to drive blip / marker rendering. Going to the server
--- side means we don't depend on the client-side `esx:setJob` event firing
--- — if a custom job manager updates xPlayer.job by some other path,
--- xPlayer.getJob() still returns the new value here.
-lib.callback.register('boss_menu:getMyJob', function(source)
-    local xPlayer = ESX.GetPlayerFromId(source)
-    if not xPlayer then return nil end
-    return xPlayer.getJob()
-end)
-
--- Push a fresh location list whenever a player's character loads or their
--- job changes. Without this, a boss who got promoted mid-session has to
--- /ensure (or relog) to see the marker — the broadcast at place-time
--- happened before they had the boss grade so isPlayerBoss() was false
--- and the marker thread skipped the draw.
+-- Fan out a fresh location list on player load / job change so a player who
+-- just got promoted sees the marker without a /restart.
 AddEventHandler('esx:playerLoaded', function(src)
-    TriggerClientEvent('boss_menu:syncLocations', src, getAllLocations())
+    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
 end)
-
 AddEventHandler('esx:setJob', function(src)
-    TriggerClientEvent('boss_menu:syncLocations', src, getAllLocations())
+    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
+end)
+AddEventHandler('QBCore:Server:OnPlayerLoaded', function()
+    TriggerClientEvent('nex_bossmenu:syncLocations', source, getAllLocations())
+end)
+AddEventHandler('QBCore:Server:OnJobUpdate', function(src)
+    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
+end)
+AddEventHandler('qbx_core:server:onJobUpdate', function()
+    -- jobs catalogue changed; rebroadcast labels.
+    broadcastLocations()
 end)
 
--- =========================================================================
+-- ---------------------------------------------------------------------------
+-- Client-facing callbacks
+-- ---------------------------------------------------------------------------
+
+-- Authoritative job lookup. The client polls this every couple seconds.
+lib.callback.register('nex_bossmenu:getMyJob', function(source)
+    return Bridge.GetPlayerJob(source)
+end)
+
+lib.callback.register('nex_bossmenu:isBoss', function(source, jobName)
+    return Bridge.IsBoss(source, jobName)
+end)
+
+-- ---------------------------------------------------------------------------
 -- Admin placement
--- =========================================================================
-
-lib.callback.register('boss_menu:isAdmin', function(source)
-    return isAdmin(source)
+-- ---------------------------------------------------------------------------
+lib.callback.register('nex_bossmenu:isAdmin', function(source)
+    return Bridge.IsAdmin(source)
 end)
 
-lib.callback.register('boss_menu:listJobs', function(source)
-    if not isAdmin(source) then return {} end
-    return getEligibleJobs()
+lib.callback.register('nex_bossmenu:listJobs', function(source)
+    if not Bridge.IsAdmin(source) then return {} end
+    local jobs = Bridge.GetAllJobs() or {}
+    local out = {}
+    local blacklist = Config.JobBlacklist or {}
+    for _, j in ipairs(jobs) do
+        if not blacklist[j.name] then
+            out[#out + 1] = { name = j.name, label = j.label or j.name }
+        end
+    end
+    table.sort(out, function(a, b) return (a.label or '') < (b.label or '') end)
+    return out
 end)
 
-lib.callback.register('boss_menu:listLocations', function(source)
-    if not isAdmin(source) then return {} end
+lib.callback.register('nex_bossmenu:listLocations', function(source)
+    if not Bridge.IsAdmin(source) then return {} end
     return getAllLocations()
 end)
 
-RegisterNetEvent('boss_menu:adminAdd', function(jobName, coords)
+RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords)
     local src = source
-    if not isAdmin(src) then return end
-    if Config.JobBlacklist[jobName] or not jobExists(jobName) then
-        notify(src, ('Unknown or blacklisted job: %s'):format(tostring(jobName)), 'error')
+    if not Bridge.IsAdmin(src) then return end
+    if (Config.JobBlacklist or {})[jobName] or not Bridge.JobExists(jobName) then
+        Bridge.Notify(src, ('Unknown or blacklisted job: %s'):format(tostring(jobName)), 'error')
         return
     end
     if type(coords) ~= 'table' or not coords.x or not coords.y or not coords.z then
-        notify(src, 'Invalid coordinates.', 'error')
+        Bridge.Notify(src, 'Invalid coordinates.', 'error')
         return
     end
 
+    local label = Bridge.GetJobLabel(jobName)
     local newId = MySQL.insert.await(
-        'INSERT INTO boss_menu_locations (job_name, x, y, z) VALUES (?, ?, ?, ?)',
-        { jobName, coords.x + 0.0, coords.y + 0.0, coords.z + 0.0 }
+        'INSERT INTO boss_menu_locations (job_name, x, y, z, label) VALUES (?, ?, ?, ?, ?)',
+        { jobName, coords.x + 0.0, coords.y + 0.0, coords.z + 0.0, label }
     )
 
-    print(('^2[boss_menu] Admin %s placed location #%d for job "%s"^7'):format(GetPlayerName(src) or src, newId or -1, jobName))
+    print(('^2[nex_bossmenu] %s placed location #%d for "%s"^7')
+        :format(GetPlayerName(src) or src, newId or -1, jobName))
     broadcastLocations()
-    notify(src, ('Placed %s boss menu (#%d)'):format(getJobLabel(jobName), newId), 'success')
+    Bridge.Notify(src, ('Placed %s boss menu (#%d)'):format(label, newId or -1), 'success')
 end)
 
-RegisterNetEvent('boss_menu:adminRemove', function(id)
+RegisterNetEvent('nex_bossmenu:adminRemove', function(id)
     local src = source
-    if not isAdmin(src) then return end
+    if not Bridge.IsAdmin(src) then return end
     id = tonumber(id)
     if not id then return end
 
     local affected = MySQL.update.await('DELETE FROM boss_menu_locations WHERE id = ?', { id })
     if affected and affected > 0 then
         broadcastLocations()
-        notify(src, ('Removed boss menu #%d'):format(id), 'success')
+        Bridge.Notify(src, ('Removed boss menu #%d'):format(id), 'success')
     else
-        notify(src, 'Location not found.', 'error')
+        Bridge.Notify(src, 'Location not found.', 'error')
     end
 end)
 
--- =========================================================================
--- Boss menu actions (every gate re-reads from the database)
--- =========================================================================
-
-lib.callback.register('boss_menu:openRequest', function(source, jobName)
-    return isBoss(source, jobName)
+-- ---------------------------------------------------------------------------
+-- Boss actions
+-- ---------------------------------------------------------------------------
+lib.callback.register('nex_bossmenu:openRequest', function(source, jobName)
+    return Bridge.IsBoss(source, jobName)
 end)
 
-lib.callback.register('boss_menu:getBalance', function(source, jobName)
-    if not isBoss(source, jobName) then return 0 end
-    return getSocietyBalance(jobName)
+lib.callback.register('nex_bossmenu:getBalance', function(source, jobName)
+    if not Bridge.IsBoss(source, jobName) then return 0 end
+    return Bridge.GetSocietyBalance(jobName)
 end)
 
-lib.callback.register('boss_menu:withdraw', function(source, jobName, amount)
+lib.callback.register('nex_bossmenu:getJobGrades', function(source, jobName)
+    if not Bridge.IsBoss(source, jobName) then return {} end
+    return Bridge.GetJobGrades(jobName)
+end)
+
+lib.callback.register('nex_bossmenu:withdraw', function(source, jobName, amount)
     amount = math.floor(tonumber(amount) or 0)
-    if amount <= 0 or amount > Config.MaxTransaction then return false, 'Invalid amount.' end
-    if not isBoss(source, jobName) then return false, 'Not authorized.' end
+    if amount <= 0 or amount > (Config.MaxTransaction or math.huge) then
+        return false, 'Invalid amount.'
+    end
+    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
 
-    local xPlayer = ESX.GetPlayerFromId(source)
-    if not xPlayer then return false, 'Player not found.' end
-
-    if not adjustSocietyBalance(jobName, -amount) then
+    if not Bridge.RemoveSociety(jobName, amount, 'Society withdrawal') then
         return false, 'Insufficient society funds.'
     end
-    xPlayer.addMoney(amount, 'Society withdrawal')
+    if not Bridge.AddPlayerMoney(source, amount, 'Society withdrawal') then
+        -- Refund the society if the player payout failed (e.g. logged out
+        -- between the two ops). Better to leave society whole than to
+        -- silently lose money.
+        Bridge.AddSociety(jobName, amount, 'Society withdrawal refund')
+        return false, 'Could not credit your account.'
+    end
     return true, ('Withdrew $%s'):format(amount)
 end)
 
-lib.callback.register('boss_menu:deposit', function(source, jobName, amount)
+lib.callback.register('nex_bossmenu:deposit', function(source, jobName, amount)
     amount = math.floor(tonumber(amount) or 0)
-    if amount <= 0 or amount > Config.MaxTransaction then return false, 'Invalid amount.' end
-    if not isBoss(source, jobName) then return false, 'Not authorized.' end
+    if amount <= 0 or amount > (Config.MaxTransaction or math.huge) then
+        return false, 'Invalid amount.'
+    end
+    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
 
-    local xPlayer = ESX.GetPlayerFromId(source)
-    if not xPlayer then return false, 'Player not found.' end
-    if xPlayer.getMoney() < amount then return false, 'You do not have that much cash.' end
-
-    xPlayer.removeMoney(amount, 'Society deposit')
-    if not adjustSocietyBalance(jobName, amount) then
-        -- Society row missing — refund and bail rather than silently losing
-        -- the player's cash. Should never happen now that esx_jobsmanager
-        -- seeds the row at createJob time and the boot migration backfills
-        -- pre-existing jobs.
-        xPlayer.addMoney(amount, 'Society deposit refund (account missing)')
-        return false, 'Society account missing — restart esx_jobsmanager to seed it.'
+    if Bridge.GetPlayerMoney(source) < amount then
+        return false, 'You do not have that much.'
+    end
+    if not Bridge.RemovePlayerMoney(source, amount, 'Society deposit') then
+        return false, 'Could not debit your account.'
+    end
+    if not Bridge.AddSociety(jobName, amount, 'Society deposit') then
+        -- Refund the player rather than silently lose their money.
+        Bridge.AddPlayerMoney(source, amount, 'Society deposit refund')
+        return false, 'Society account write failed.'
     end
     return true, ('Deposited $%s'):format(amount)
 end)
 
-lib.callback.register('boss_menu:getEmployees', function(source, jobName)
-    if not isBoss(source, jobName) then return {} end
-
-    -- Single source of truth: the users table joined to job_grades for the labels.
-    local rows = MySQL.query.await([[
-        SELECT u.identifier, u.firstname, u.lastname, u.job_grade,
-               g.name AS grade_name, g.label AS grade_label
-        FROM users u
-        LEFT JOIN job_grades g
-               ON g.job_name = u.job AND g.grade = u.job_grade
-        WHERE u.job = ?
-        ORDER BY u.job_grade DESC
-    ]], { jobName }) or {}
-
-    -- Mark online status against currently connected players.
-    local onlineByIdent = {}
-    for _, src in ipairs(GetPlayers()) do
-        local xp = ESX.GetPlayerFromId(tonumber(src))
-        if xp then onlineByIdent[xp.getIdentifier()] = true end
-    end
-
-    local employees = {}
-    for _, row in ipairs(rows) do
-        employees[#employees + 1] = {
-            identifier  = row.identifier,
-            name        = ('%s %s'):format(row.firstname or '', row.lastname or ''),
-            grade       = tonumber(row.job_grade),
-            grade_name  = row.grade_name or '',
-            grade_label = row.grade_label or ('Grade ' .. (row.job_grade or 0)),
-            online      = onlineByIdent[row.identifier] == true,
-        }
-    end
-    return employees
+lib.callback.register('nex_bossmenu:getEmployees', function(source, jobName)
+    if not Bridge.IsBoss(source, jobName) then return {} end
+    return Bridge.GetEmployees(jobName)
 end)
 
-lib.callback.register('boss_menu:getOnlineCandidates', function(source, jobName)
-    if not isBoss(source, jobName) then return {} end
-
-    -- The boss opens this menu by pressing E at the marker, so their
-    -- current position is effectively the marker's position. Use it as
-    -- the proximity anchor and only return players within HireDistance.
-    -- This keeps hiring physical (a candidate has to walk up to be seen)
-    -- instead of letting a boss pull anyone from anywhere in the city.
+-- ---------------------------------------------------------------------------
+-- Hire / fire / promote
+-- ---------------------------------------------------------------------------
+local function findOnlinePlayerForBoss(source, jobName)
     local bossPed = GetPlayerPed(source)
-    if bossPed == 0 then return {} end
-    local anchor = GetEntityCoords(bossPed)
+    if bossPed == 0 then return nil end
+    local bossCoords = GetEntityCoords(bossPed)
     local maxDist = tonumber(Config.HireDistance) or 5.0
 
     local list = {}
     for _, src in ipairs(GetPlayers()) do
         local sid = tonumber(src)
         if sid ~= source then
-            local xPlayer = ESX.GetPlayerFromId(sid)
-            if xPlayer and xPlayer.getJob().name ~= jobName then
-                local pPed = GetPlayerPed(sid)
-                if pPed ~= 0 and #(GetEntityCoords(pPed) - anchor) <= maxDist then
-                    list[#list + 1] = {
-                        source     = sid,
-                        identifier = xPlayer.getIdentifier(),
-                        name       = xPlayer.getName(),
-                        job        = xPlayer.getJob().label,
-                    }
+            local p = Bridge.GetPlayer(sid)
+            if p then
+                local theirJob = Bridge.GetPlayerJob(sid)
+                if not theirJob or theirJob.name ~= jobName then
+                    local pPed = GetPlayerPed(sid)
+                    if pPed ~= 0 and #(GetEntityCoords(pPed) - bossCoords) <= maxDist then
+                        list[#list + 1] = {
+                            source     = sid,
+                            identifier = Bridge.GetIdentifier(p),
+                            name       = Bridge.GetName(p),
+                            job        = theirJob and theirJob.label or 'Unknown',
+                        }
+                    end
                 end
             end
         end
     end
     return list
+end
+
+lib.callback.register('nex_bossmenu:getOnlineCandidates', function(source, jobName)
+    if not Bridge.IsBoss(source, jobName) then return {} end
+    return findOnlinePlayerForBoss(source, jobName) or {}
 end)
 
-lib.callback.register('boss_menu:hire', function(source, jobName, identifier)
-    if not isBoss(source, jobName) then return false, 'Not authorized.' end
-    if not jobExists(jobName) then return false, 'Unknown job.' end
+lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
+    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
+    if not Bridge.JobExists(jobName) then return false, 'Unknown job.' end
 
-    local target
-    for _, src in ipairs(GetPlayers()) do
-        local xp = ESX.GetPlayerFromId(tonumber(src))
-        if xp and xp.getIdentifier() == identifier then target = xp break end
-    end
+    local target, targetSrc = Bridge.FindOnlineByIdentifier(identifier)
     if not target then return false, 'Target not online.' end
 
-    -- Proximity re-check at hire time — the candidate may have walked away
-    -- or logged out between opening the menu and pressing the button. We
-    -- gate the action the same way we gate the list.
+    -- Re-check proximity at action time — they may have walked away after
+    -- the menu opened.
     local bossPed = GetPlayerPed(source)
-    local targetPed = GetPlayerPed(target.source)
+    local tgtPed = GetPlayerPed(targetSrc)
     local maxDist = tonumber(Config.HireDistance) or 5.0
-    if bossPed == 0 or targetPed == 0
-       or #(GetEntityCoords(bossPed) - GetEntityCoords(targetPed)) > maxDist then
+    if bossPed == 0 or tgtPed == 0
+       or #(GetEntityCoords(bossPed) - GetEntityCoords(tgtPed)) > maxDist then
         return false, 'Candidate is no longer near you.'
     end
 
-    target.setJob(jobName, 0)
-    notify(target.source, ('You have been hired to %s'):format(getJobLabel(jobName)), 'success')
-    return true, ('Hired %s'):format(target.getName())
+    local ok, err = Bridge.SetJob(targetSrc, jobName, 0)
+    if not ok then
+        print(('^1[nex_bossmenu] hire failed on %s for %s -> %s : %s^7')
+            :format(Bridge.Framework(), Bridge.GetName(target), jobName, tostring(err)))
+        return false, err or 'Hire failed.'
+    end
+
+    print(('^2[nex_bossmenu] %s hired %s into %s (%s)^7')
+        :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(target), jobName, Bridge.Framework()))
+    Bridge.Notify(targetSrc, ('You have been hired to %s'):format(Bridge.GetJobLabel(jobName)), 'success')
+    return true, ('Hired %s'):format(Bridge.GetName(target))
 end)
 
-lib.callback.register('boss_menu:fire', function(source, jobName, identifier)
-    if not isBoss(source, jobName) then return false, 'Not authorized.' end
+lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
+    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
 
-    -- Pull current job + grade from DB to make the boss-protection check accurate.
-    local row = MySQL.single.await('SELECT job, job_grade FROM users WHERE identifier = ?', { identifier })
-    if not row or row.job ~= jobName then return false, 'Target is not in your job.' end
+    -- A boss can't fire themselves. The Employees list happily shows them
+    -- because they're still part of the society, but acting on themselves
+    -- would lock them out of their own menu mid-session.
+    local self = Bridge.GetPlayer(source)
+    local selfId = self and Bridge.GetIdentifier(self)
+    if selfId and selfId == identifier then
+        return false, 'You cannot fire yourself.'
+    end
 
-    local gradeRow = getGradeRow(jobName, row.job_grade)
-    if gradeRow and isBossGradeName(gradeRow.name) then
+    -- Resolve target — online OR offline. We need their current job to
+    -- guard against a boss firing themselves or another boss.
+    local online, onlineSrc = Bridge.FindOnlineByIdentifier(identifier)
+    local currentJobName, currentGrade
+
+    if online then
+        local jobInfo = Bridge.GetPlayerJob(onlineSrc)
+        if jobInfo then
+            currentJobName = jobInfo.name
+            currentGrade   = jobInfo.grade
+        end
+    else
+        if Bridge.Framework() == 'qbx' or Bridge.Framework() == 'qb' then
+            local row = MySQL.single.await('SELECT job FROM players WHERE citizenid = ?', { identifier })
+            if row and row.job then
+                local jb = json.decode(row.job) or {}
+                currentJobName = jb.name
+                currentGrade   = (jb.grade and (jb.grade.level or jb.grade)) or 0
+            end
+        elseif Bridge.Framework() == 'esx' then
+            local row = MySQL.single.await('SELECT job, job_grade FROM users WHERE identifier = ?', { identifier })
+            if row then
+                currentJobName = row.job
+                currentGrade   = tonumber(row.job_grade) or 0
+            end
+        end
+    end
+
+    if not currentJobName then return false, 'Could not resolve target.' end
+    if currentJobName ~= jobName then return false, 'Target is not in your job.' end
+
+    local row = Bridge.GetGradeRow(jobName, currentGrade)
+    if row and (row.isboss or (Config.BossGradeNames or {})[row.name] == true) then
         return false, 'Cannot fire a boss.'
     end
 
-    local online
-    for _, src in ipairs(GetPlayers()) do
-        local xp = ESX.GetPlayerFromId(tonumber(src))
-        if xp and xp.getIdentifier() == identifier then online = xp break end
+    if online then
+        -- Use RemoveFromJob so QBX actually drops the secondary; QB/ESX
+        -- routes through setJob('unemployed', 0) internally.
+        local ok, err = Bridge.RemoveFromJob(onlineSrc, jobName)
+        if not ok then
+            print(('^1[nex_bossmenu] fire failed on %s for %s from %s : %s^7')
+                :format(Bridge.Framework(), Bridge.GetName(online), jobName, tostring(err)))
+            return false, err or 'Fire failed.'
+        end
+        print(('^2[nex_bossmenu] %s fired %s from %s (%s)^7')
+            :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(online), jobName, Bridge.Framework()))
+        Bridge.Notify(onlineSrc, ('You have been fired from %s'):format(Bridge.GetJobLabel(jobName)), 'inform')
+        return true, ('Fired %s'):format(Bridge.GetName(online))
     end
 
-    if online then
-        online.setJob('unemployed', 0)
-        notify(online.source, ('You have been fired from %s'):format(getJobLabel(jobName)), 'inform')
-        return true, ('Fired %s'):format(online.getName())
-    else
-        MySQL.update.await('UPDATE users SET job = ?, job_grade = ? WHERE identifier = ?', { 'unemployed', 0, identifier })
-        return true, 'Fired (offline).'
-    end
+    local ok = Bridge.SetJobOffline(identifier, 'unemployed', 0)
+    if not ok then return false, 'Offline fire failed.' end
+    print(('^2[nex_bossmenu] %s fired offline %s from %s (%s)^7')
+        :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), identifier, jobName, Bridge.Framework()))
+    return true, 'Fired (offline).'
 end)
 
-lib.callback.register('boss_menu:promote', function(source, jobName, identifier, grade)
-    if not isBoss(source, jobName) then return false, 'Not authorized.' end
+lib.callback.register('nex_bossmenu:promote', function(source, jobName, identifier, grade)
+    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
     grade = tonumber(grade)
     if not grade then return false, 'Invalid grade.' end
 
-    if not getGradeRow(jobName, grade) then
+    local self = Bridge.GetPlayer(source)
+    local selfId = self and Bridge.GetIdentifier(self)
+    if selfId and selfId == identifier then
+        return false, 'You cannot change your own grade.'
+    end
+
+    if not Bridge.GetGradeRow(jobName, grade) then
         return false, 'That grade does not exist for this job.'
     end
 
-    local row = MySQL.single.await('SELECT job FROM users WHERE identifier = ?', { identifier })
-    if not row or row.job ~= jobName then return false, 'Target is not in your job.' end
-
-    local online
-    for _, src in ipairs(GetPlayers()) do
-        local xp = ESX.GetPlayerFromId(tonumber(src))
-        if xp and xp.getIdentifier() == identifier then online = xp break end
+    -- Don't allow promoting someone above your own grade (matches qbx_management).
+    local bossJob = Bridge.GetPlayerJob(source)
+    if bossJob and grade >= (bossJob.grade or 0) then
+        -- but allow if the boss grade itself is the requested grade (i.e. self-equiv)
+        local bossGradeRow = Bridge.GetGradeRow(jobName, bossJob.grade)
+        if not (bossGradeRow and bossGradeRow.isboss) then
+            return false, 'You cannot promote above your own rank.'
+        end
     end
 
+    local online, onlineSrc = Bridge.FindOnlineByIdentifier(identifier)
     if online then
-        online.setJob(jobName, grade)
-        notify(online.source, 'Your grade has been updated.', 'inform')
-        return true, ('Updated %s'):format(online.getName())
-    else
-        MySQL.update.await('UPDATE users SET job_grade = ? WHERE identifier = ?', { grade, identifier })
-        return true, 'Updated (offline).'
+        local theirs = Bridge.GetPlayerJob(onlineSrc)
+        if not theirs or theirs.name ~= jobName then return false, 'Target is not in your job.' end
+        local ok, err = Bridge.SetJob(onlineSrc, jobName, grade)
+        if not ok then return false, err or 'Promote failed.' end
+        Bridge.Notify(onlineSrc, 'Your grade has been updated.', 'inform')
+        return true, ('Updated %s'):format(Bridge.GetName(online))
     end
-end)
 
-lib.callback.register('boss_menu:getJobGrades', function(source, jobName)
-    return getGradesForJob(jobName)
+    local ok = Bridge.SetJobOffline(identifier, jobName, grade)
+    if not ok then return false, 'Offline update failed.' end
+    return true, 'Updated (offline).'
 end)
