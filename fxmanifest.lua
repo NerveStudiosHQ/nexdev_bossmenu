@@ -35,3 +35,9 @@ dependencies {
     'ox_lib',
     'oxmysql',
 }
+
+escrow_ignore {
+    'config.lua',
+    'bridge/client.lua',
+    'bridge/server.lua',
+}
