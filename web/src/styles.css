@@ -1,0 +1,63 @@
+@import "https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  background: transparent;
+}
+
+html,
+body,
+#root,
+*,
+*::before,
+*::after {
+  font-family: 'Inter', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+  color: #ffffff;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Inputs / selects inherit the global rule, but Tailwind's preflight resets
+   them — re-enforce so the field text stays white on the dark backgrounds. */
+input,
+select,
+textarea,
+button,
+option {
+  color: #ffffff !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+
+/* Primary white-on-black buttons need black text — they're the only place
+   we want non-white text. Class is applied in components/Button.tsx. */
+.btn-on-white,
+.btn-on-white * {
+  color: #000000 !important;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+
+button:focus,
+button:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 2px;
+}
+
+input,
+select {
+  font-family: inherit;
+}
