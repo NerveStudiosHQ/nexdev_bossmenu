@@ -3,7 +3,7 @@
 -- ============================================================================
 -- All framework-specific work goes through Bridge (bridge/server.lua). This
 -- file is concerned with:
---   * the boss_menu_locations table (CRUD + broadcast)
+--   * the nex_bossmenu table (CRUD + broadcast)
 --   * gating callbacks on isBoss / isAdmin
 --   * forwarding hire / fire / promote / withdraw / deposit through the bridge
 --
@@ -15,7 +15,7 @@
 -- Schema
 -- ---------------------------------------------------------------------------
 local SCHEMA = [[
-CREATE TABLE IF NOT EXISTS `boss_menu_locations` (
+CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `job_name` VARCHAR(60) NOT NULL,
     `x` DOUBLE NOT NULL,
@@ -24,26 +24,56 @@ CREATE TABLE IF NOT EXISTS `boss_menu_locations` (
     `label` VARCHAR(80) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_boss_menu_locations_job` (`job_name`)
+    INDEX `idx_nex_bossmenu_job` (`job_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 ]]
 
 local SCHEMA_ALTER = [[
-ALTER TABLE `boss_menu_locations`
+ALTER TABLE `nex_bossmenu`
     CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ]]
+
+-- One-shot migration from the original boss_menu_locations table created
+-- by 3.x. RENAME TABLE is atomic on InnoDB and preserves data + indexes,
+-- so any markers placed under the old name carry over. Wrapped in pcall
+-- because on a fresh install neither table exists (the CREATE below makes
+-- the new one) or the new one already exists (later boots).
+local function migrateLegacyTable()
+    local legacy = MySQL.single.await(
+        "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'boss_menu_locations'"
+    )
+    if not legacy then return end
+    local already = MySQL.single.await(
+        "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'nex_bossmenu'"
+    )
+    if already then
+        -- Both exist (shouldn't happen, but defend against it). Leave the
+        -- legacy alone so an operator can manually copy/drop.
+        print('^3[nex_bossmenu] Both `boss_menu_locations` and `nex_bossmenu` exist — leaving legacy table untouched. Drop it manually after verifying the migration.^7')
+        return
+    end
+    local ok, err = pcall(function()
+        MySQL.query.await('RENAME TABLE `boss_menu_locations` TO `nex_bossmenu`')
+    end)
+    if ok then
+        print('^2[nex_bossmenu] Migrated `boss_menu_locations` -> `nex_bossmenu`.^7')
+    else
+        print(('^1[nex_bossmenu] Failed to rename legacy table: %s^7'):format(tostring(err)))
+    end
+end
 
 local function backfillLabelColumn()
     -- Older versions of the schema (pre-4.0) did not have a label column.
     -- ADD IF NOT EXISTS is MariaDB-only, so wrap it.
-    local _, _ = pcall(function()
-        MySQL.query.await('ALTER TABLE `boss_menu_locations` ADD COLUMN `label` VARCHAR(80) DEFAULT NULL')
+    pcall(function()
+        MySQL.query.await('ALTER TABLE `nex_bossmenu` ADD COLUMN `label` VARCHAR(80) DEFAULT NULL')
     end)
 end
 
 CreateThread(function()
     Wait(500)
     local ok, err = pcall(function()
+        migrateLegacyTable()
         MySQL.query.await(SCHEMA)
         pcall(function() MySQL.query.await(SCHEMA_ALTER) end)
         backfillLabelColumn()
@@ -61,7 +91,7 @@ end)
 local function getAllLocations()
     local rows = MySQL.query.await([[
         SELECT id, job_name AS job, x, y, z, label
-        FROM boss_menu_locations
+        FROM nex_bossmenu
         ORDER BY id ASC
     ]]) or {}
     for _, r in ipairs(rows) do
@@ -157,7 +187,7 @@ RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords)
 
     local label = Bridge.GetJobLabel(jobName)
     local newId = MySQL.insert.await(
-        'INSERT INTO boss_menu_locations (job_name, x, y, z, label) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO nex_bossmenu (job_name, x, y, z, label) VALUES (?, ?, ?, ?, ?)',
         { jobName, coords.x + 0.0, coords.y + 0.0, coords.z + 0.0, label }
     )
 
@@ -173,7 +203,7 @@ RegisterNetEvent('nex_bossmenu:adminRemove', function(id)
     id = tonumber(id)
     if not id then return end
 
-    local affected = MySQL.update.await('DELETE FROM boss_menu_locations WHERE id = ?', { id })
+    local affected = MySQL.update.await('DELETE FROM nex_bossmenu WHERE id = ?', { id })
     if affected and affected > 0 then
         broadcastLocations()
         Bridge.Notify(src, ('Removed boss menu #%d'):format(id), 'success')
