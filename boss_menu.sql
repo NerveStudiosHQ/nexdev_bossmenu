@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS `boss_menu_locations` (
     `x` DOUBLE NOT NULL,
     `y` DOUBLE NOT NULL,
     `z` DOUBLE NOT NULL,
+    `label` VARCHAR(80) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     INDEX `idx_boss_menu_locations_job` (`job_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -1,34 +1,37 @@
-shared_script "@ReaperV4/imports/bypass.lua"
-shared_script "@ReaperV4/imports/bypass_s.lua"
-shared_script "@ReaperV4/imports/bypass_c.lua"
-lua54 "yes" -- needed for Reaper
-
 fx_version 'cerulean'
 game 'gta5'
-
-description 'ox_lib boss menu access points for ESX society jobs (DB-driven)'
-author 'AfterdarkRP'
-version '3.0.0'
 lua54 'yes'
 
+name 'nex_bossmenu'
+author 'NEX Development | Donk'
+description 'Multi-framework boss menu (ESX / QBCore / QBX) with DB-driven access points and a React/Tailwind NUI.'
+version '1.0.0'
+
 shared_scripts {
-    '@es_extended/imports.lua',
     '@ox_lib/init.lua',
     'config.lua',
 }
 
-server_scripts {
-    '@oxmysql/lib/MySQL.lua',
-    'server/main.lua'
+client_scripts {
+    'bridge/client.lua',
+    'client/main.lua',
+    'client/nui.lua',
 }
 
-client_scripts {
-    'client/main.lua'
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'bridge/server.lua',
+    'server/main.lua',
+}
+
+ui_page 'web/dist/index.html'
+
+files {
+    'web/dist/index.html',
+    'web/dist/assets/*',
 }
 
 dependencies {
-    'es_extended',
     'ox_lib',
     'oxmysql',
-    'esx_addonaccount'
 }
