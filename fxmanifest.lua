@@ -22,6 +22,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'bridge/server.lua',
     'server/main.lua',
+    'server/version_check.lua',
 }
 
 ui_page 'web/dist/index.html'
