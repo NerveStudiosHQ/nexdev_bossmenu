@@ -5,7 +5,7 @@ lua54 'yes'
 name 'nex_bossmenu'
 author 'NEX Development | Donk'
 description 'Multi-framework boss menu (ESX / QBCore / QBX) with DB-driven access points and a React/Tailwind NUI.'
-version '1.0.0'
+version '1.0.1'
 
 shared_scripts {
     '@ox_lib/init.lua',
