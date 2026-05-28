@@ -463,6 +463,35 @@ function Bridge.SetJobOffline(identifier, jobName, grade)
     return false
 end
 
+-- Force-flush an online player's state to the database. ESX, QB, and QBX
+-- all batch saves on a periodic timer; without an explicit save the DB
+-- lags behind whatever SetJob/SetPlayerPrimaryJob just did. Called after
+-- every hire/fire/promote so SQL tools / cross-resource queries see the
+-- new state immediately.
+function Bridge.SavePlayer(source)
+    local p = Bridge.GetPlayer(source)
+    if not p then return false end
+
+    if framework == FW_QBX then
+        pcall(function() exports.qbx_core:Save(source) end)
+        return true
+    elseif framework == FW_QB then
+        if p.Functions and p.Functions.Save then
+            pcall(function() p.Functions.Save() end)
+            return true
+        end
+    elseif framework == FW_ESX then
+        if p.save then
+            pcall(function() p.save() end)
+            return true
+        elseif core and core.SavePlayer then
+            pcall(function() core.SavePlayer(p) end)
+            return true
+        end
+    end
+    return false
+end
+
 -- ---------------------------------------------------------------------------
 -- Online iteration + employees
 -- ---------------------------------------------------------------------------
@@ -523,36 +552,94 @@ function Bridge.GetEmployees(jobName)
         table.sort(list, function(a, b) return a.grade > b.grade end)
         return list
     elseif framework == FW_QB then
-        -- QB stores job inside JSON in players.job. Match name with JSON_EXTRACT.
+        -- QB: in-memory PlayerData.job is mutated synchronously by SetJob,
+        -- but the players.job JSON column only writes back on the periodic
+        -- save (or on logout). So we source ONLINE players from the live
+        -- core state and only fall back to the DB for OFFLINE employees.
+        -- This is what makes "just hired Bob" actually show up immediately
+        -- instead of waiting for the next save tick.
+        local list = {}
+        local seen = {}
+        local jd   = core and core.Shared.Jobs[jobName]
+
+        for _, src in ipairs(GetPlayers()) do
+            local sid = tonumber(src)
+            local p   = Bridge.GetPlayer(sid)
+            if p and p.PlayerData then
+                local cid = p.PlayerData.citizenid
+                seen[cid] = true -- mark every online player as "accounted for"
+                local jb  = p.PlayerData.job
+                if jb and jb.name == jobName then
+                    local ci    = p.PlayerData.charinfo or {}
+                    local grade = (jb.grade and (jb.grade.level or jb.grade)) or 0
+                    local gradeData = jd and jd.grades and jd.grades[grade]
+                    list[#list + 1] = {
+                        identifier  = cid,
+                        name        = ('%s %s'):format(ci.firstname or '', ci.lastname or ''),
+                        grade       = grade,
+                        grade_name  = gradeData and gradeData.name or (jb.grade and jb.grade.name) or '',
+                        grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or ('Grade ' .. grade),
+                        online      = true,
+                    }
+                end
+            end
+        end
+
         local rows = MySQL.query.await([[
             SELECT citizenid, charinfo, job
             FROM players
             WHERE JSON_UNQUOTE(JSON_EXTRACT(job, '$.name')) = ?
         ]], { jobName }) or {}
-        local online = {}
-        for _, src in ipairs(GetPlayers()) do
-            local p = Bridge.GetPlayer(tonumber(src))
-            if p then online[p.PlayerData.citizenid] = true end
-        end
-        local list = {}
-        local jd = core and core.Shared.Jobs[jobName]
         for _, r in ipairs(rows) do
-            local ci = (r.charinfo and json.decode(r.charinfo)) or {}
-            local jb = (r.job and json.decode(r.job)) or {}
-            local grade = (jb.grade and (jb.grade.level or jb.grade)) or 0
-            local gradeData = jd and jd.grades and jd.grades[grade]
-            list[#list + 1] = {
-                identifier  = r.citizenid,
-                name        = ('%s %s'):format(ci.firstname or '', ci.lastname or ''),
-                grade       = grade,
-                grade_name  = gradeData and gradeData.name or (jb.grade and jb.grade.name) or '',
-                grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or ('Grade ' .. grade),
-                online      = online[r.citizenid] == true,
-            }
+            if not seen[r.citizenid] then
+                local ci    = (r.charinfo and json.decode(r.charinfo)) or {}
+                local jb    = (r.job and json.decode(r.job)) or {}
+                local grade = (jb.grade and (jb.grade.level or jb.grade)) or 0
+                local gradeData = jd and jd.grades and jd.grades[grade]
+                list[#list + 1] = {
+                    identifier  = r.citizenid,
+                    name        = ('%s %s'):format(ci.firstname or '', ci.lastname or ''),
+                    grade       = grade,
+                    grade_name  = gradeData and gradeData.name or (jb.grade and jb.grade.name) or '',
+                    grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or ('Grade ' .. grade),
+                    online      = false,
+                }
+            end
         end
+
         table.sort(list, function(a, b) return a.grade > b.grade end)
         return list
+
     elseif framework == FW_ESX then
+        -- Same story as QB: ESX's xPlayer.setJob mutates xPlayer.job
+        -- synchronously but the users.job column only flushes on save. So
+        -- we read every online xPlayer first (always fresh), mark them as
+        -- seen, and only pull DB rows for identifiers we didn't already
+        -- account for online. Without this a freshly-hired player wouldn't
+        -- appear in the Employees list until ESX's next periodic save.
+        local list = {}
+        local seen = {}
+
+        for _, src in ipairs(GetPlayers()) do
+            local sid = tonumber(src)
+            local xp  = Bridge.GetPlayer(sid)
+            if xp then
+                local id = Bridge.GetIdentifier(xp)
+                if id then seen[id] = true end
+                local jb = xp.getJob and xp.getJob() or xp.job
+                if jb and jb.name == jobName then
+                    list[#list + 1] = {
+                        identifier  = id,
+                        name        = Bridge.GetName(xp),
+                        grade       = tonumber(jb.grade) or 0,
+                        grade_name  = jb.grade_name or '',
+                        grade_label = jb.grade_label or jb.grade_name or ('Grade ' .. (jb.grade or 0)),
+                        online      = true,
+                    }
+                end
+            end
+        end
+
         local rows = MySQL.query.await([[
             SELECT u.identifier, u.firstname, u.lastname, u.job_grade,
                    g.name AS grade_name, g.label AS grade_label
@@ -560,24 +647,21 @@ function Bridge.GetEmployees(jobName)
             LEFT JOIN job_grades g
                    ON g.job_name = u.job AND g.grade = u.job_grade
             WHERE u.job = ?
-            ORDER BY u.job_grade DESC
         ]], { jobName }) or {}
-        local online = {}
-        for _, src in ipairs(GetPlayers()) do
-            local p = Bridge.GetPlayer(tonumber(src))
-            if p then online[Bridge.GetIdentifier(p)] = true end
-        end
-        local list = {}
         for _, r in ipairs(rows) do
-            list[#list + 1] = {
-                identifier  = r.identifier,
-                name        = ('%s %s'):format(r.firstname or '', r.lastname or ''),
-                grade       = tonumber(r.job_grade),
-                grade_name  = r.grade_name or '',
-                grade_label = r.grade_label or r.grade_name or ('Grade ' .. (r.job_grade or 0)),
-                online      = online[r.identifier] == true,
-            }
+            if not seen[r.identifier] then
+                list[#list + 1] = {
+                    identifier  = r.identifier,
+                    name        = ('%s %s'):format(r.firstname or '', r.lastname or ''),
+                    grade       = tonumber(r.job_grade),
+                    grade_name  = r.grade_name or '',
+                    grade_label = r.grade_label or r.grade_name or ('Grade ' .. (r.job_grade or 0)),
+                    online      = false,
+                }
+            end
         end
+
+        table.sort(list, function(a, b) return a.grade > b.grade end)
         return list
     end
     return {}

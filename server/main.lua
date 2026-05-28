@@ -336,6 +336,11 @@ lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
             :format(Bridge.Framework(), Bridge.GetName(target), jobName, tostring(err)))
         return false, err or 'Hire failed.'
     end
+    -- Flush the new job to disk so the next employees query (which reads
+    -- the DB for offline rows) sees it without waiting for the periodic
+    -- save tick. The Employees panel also reads live in-memory state so
+    -- this is belt-and-braces.
+    Bridge.SavePlayer(targetSrc)
 
     print(('^2[nex_bossmenu] %s hired %s into %s (%s)^7')
         :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(target), jobName, Bridge.Framework()))
@@ -400,6 +405,7 @@ lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
                 :format(Bridge.Framework(), Bridge.GetName(online), jobName, tostring(err)))
             return false, err or 'Fire failed.'
         end
+        Bridge.SavePlayer(onlineSrc)
         print(('^2[nex_bossmenu] %s fired %s from %s (%s)^7')
             :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(online), jobName, Bridge.Framework()))
         Bridge.Notify(onlineSrc, ('You have been fired from %s'):format(Bridge.GetJobLabel(jobName)), 'inform')
@@ -444,6 +450,7 @@ lib.callback.register('nex_bossmenu:promote', function(source, jobName, identifi
         if not theirs or theirs.name ~= jobName then return false, 'Target is not in your job.' end
         local ok, err = Bridge.SetJob(onlineSrc, jobName, grade)
         if not ok then return false, err or 'Promote failed.' end
+        Bridge.SavePlayer(onlineSrc)
         Bridge.Notify(onlineSrc, 'Your grade has been updated.', 'inform')
         return true, ('Updated %s'):format(Bridge.GetName(online))
     end
