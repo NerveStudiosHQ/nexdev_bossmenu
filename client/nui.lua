@@ -76,9 +76,10 @@ function OpenBossMenu(jobName, label)
     uiVisible = true
     setFocus(true, true)
     send('show', {
-        view  = 'boss',
-        title = activeLabel,
-        job   = jobName,
+        view   = 'boss',
+        title  = activeLabel,
+        job    = jobName,
+        accent = (Config.UI and Config.UI.Accent) or '#ffffff',
     })
     playSound('open')
     refreshBoss()
@@ -176,7 +177,7 @@ local function openAdminPanel()
     adminVisible = true
     uiVisible = true
     setFocus(true, true)
-    send('show', { view = 'admin', title = 'Boss Menu Admin' })
+    send('show', { view = 'admin', title = 'Boss Menu Admin', accent = (Config.UI and Config.UI.Accent) or '#ffffff' })
     playSound('open')
     refreshAdmin()
 end

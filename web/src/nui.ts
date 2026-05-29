@@ -3,7 +3,7 @@
 // resource name so the harness can be tested out-of-game.
 
 export const resourceName = (): string => {
-  // @ts-expect-error - injected by CEF in-game
+  // GetParentResourceName is injected by CEF in-game; absent in the browser.
   return (window as any).GetParentResourceName?.() ?? 'nex_bossmenu';
 };
 
@@ -69,7 +69,7 @@ export type AdminData = {
 };
 
 export type NuiMessage =
-  | { action: 'show'; data: { view: 'boss'; title: string; job: string } | { view: 'admin'; title: string } }
+  | { action: 'show'; data: ({ view: 'boss'; title: string; job: string } | { view: 'admin'; title: string }) & { accent?: string } }
   | { action: 'hide'; data: Record<string, never> }
   | { action: 'boss:data'; data: BossData }
   | { action: 'admin:data'; data: AdminData };

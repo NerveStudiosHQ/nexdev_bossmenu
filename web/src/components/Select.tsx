@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { FiCheck, FiChevronDown } from 'react-icons/fi';
 
 export type SelectOption<T extends string | number> = {
   value: T;
@@ -86,51 +88,62 @@ export default function Select<T extends string | number>({
   }, [open]);
 
   const panel = (() => {
-    if (!open || !rect) return null;
+    if (!rect) return null;
     const width = rect.width;
     const left = rect.left;
     const top = flipUp ? Math.max(8, rect.top - 6) : rect.bottom + 6;
     const transform = flipUp ? 'translateY(-100%)' : 'none';
 
     return createPortal(
-      <div
-        ref={panelRef}
-        style={{
-          position: 'fixed',
-          left,
-          top,
-          width,
-          transform,
-          maxHeight: maxPanelHeight,
-          zIndex: 10000,
-        }}
-        className="bg-ink-100 border border-white/20 rounded-md shadow-panel overflow-y-auto py-1 animate-fade-in text-white"
-      >
-        {options.length === 0 && (
-          <div className="px-3 py-2 text-xs text-white opacity-60">No options.</div>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={panelRef}
+            initial={{ opacity: 0, y: flipUp ? 6 : -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: flipUp ? 6 : -6, scale: 0.98, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              position: 'fixed',
+              left,
+              top,
+              width,
+              transform,
+              maxHeight: maxPanelHeight,
+              zIndex: 10000,
+            }}
+            className="nex-card shadow-modal overflow-y-auto p-1.5 text-nex-text"
+          >
+            {options.length === 0 && (
+              <div className="px-3 py-2 text-[12px] text-nex-dim">No options.</div>
+            )}
+            {options.map((o) => {
+              const active = o.value === value;
+              return (
+                <button
+                  type="button"
+                  key={String(o.value)}
+                  onClick={() => {
+                    onChange(o.value);
+                    setOpen(false);
+                  }}
+                  className={[
+                    'w-full text-left px-3 py-2 rounded-nex-sm text-[13px] transition-colors',
+                    'flex items-center justify-between gap-3',
+                    active ? 'bg-white/[0.12] text-nex-bright' : 'text-nex-text hover:bg-white/[0.06]',
+                  ].join(' ')}
+                >
+                  <span className="truncate font-medium">{o.label}</span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    {o.hint && <span className="text-[11px] text-nex-dim font-mono">{o.hint}</span>}
+                    {active && <FiCheck className="w-3.5 h-3.5 text-nex-accent" />}
+                  </span>
+                </button>
+              );
+            })}
+          </motion.div>
         )}
-        {options.map((o) => {
-          const active = o.value === value;
-          return (
-            <button
-              type="button"
-              key={String(o.value)}
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-              }}
-              className={[
-                'w-full text-left px-3 py-2 text-sm transition-colors text-white',
-                'flex items-center justify-between gap-3',
-                active ? 'bg-white/15' : 'hover:bg-white/10',
-              ].join(' ')}
-            >
-              <span className="truncate">{o.label}</span>
-              {o.hint && <span className="text-xs text-white opacity-60 shrink-0">{o.hint}</span>}
-            </button>
-          );
-        })}
-      </div>,
+      </AnimatePresence>,
       document.body,
     );
   })();
@@ -143,41 +156,19 @@ export default function Select<T extends string | number>({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={[
-          'w-full inline-flex items-center justify-between gap-2',
-          'bg-black/60 border border-white/15 rounded-md px-3 py-2 text-sm text-white',
-          'hover:border-white/40 focus:outline-none focus:border-white/60',
-          'disabled:opacity-40 disabled:cursor-not-allowed',
-          open ? 'border-white/60' : '',
+          'w-full inline-flex items-center justify-between gap-2 nex-input cursor-pointer',
+          'hover:border-nex-border-bright',
+          open ? '!border-white/45' : '',
+          disabled ? 'opacity-50 cursor-not-allowed' : '',
           className,
         ].join(' ')}
       >
-        <span className={['truncate text-left flex-1', selected ? '' : 'opacity-50'].join(' ')}>
+        <span className={['truncate text-left flex-1', selected ? 'text-nex-bright' : 'text-nex-dim font-normal'].join(' ')}>
           {selected ? selected.label : placeholder}
         </span>
-        <Caret open={open} />
+        <FiChevronDown className={['w-4 h-4 text-nex-muted transition-transform duration-200 shrink-0', open ? 'rotate-180' : ''].join(' ')} />
       </button>
       {panel}
     </>
-  );
-}
-
-function Caret({ open }: { open: boolean }) {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      className={['transition-transform duration-150', open ? 'rotate-180' : ''].join(' ')}
-      aria-hidden
-    >
-      <path
-        d="M3 4.5 L6 7.5 L9 4.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
-type Variant = 'primary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
   variant?: Variant;
@@ -10,16 +10,11 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
   children?: ReactNode;
 };
 
-const styles: Record<Variant, string> = {
-  primary:
-    'bg-white/10 text-white border border-white/40 hover:bg-white/20 hover:border-white/70 ' +
-    'disabled:opacity-40 disabled:hover:bg-white/10 disabled:hover:border-white/40',
-  ghost:
-    'bg-transparent text-white border border-white/20 hover:bg-white/10 hover:border-white/40 ' +
-    'disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-white/20',
-  danger:
-    'bg-transparent text-white border border-white/40 hover:bg-white/20 hover:border-white/80 ' +
-    'disabled:opacity-40 disabled:hover:bg-transparent',
+const CLASS: Record<Variant, string> = {
+  primary: 'nex-btn-primary',
+  secondary: 'nex-btn',
+  ghost: 'nex-btn-ghost',
+  danger: 'nex-btn-danger',
 };
 
 export default function Button({
@@ -36,6 +31,8 @@ export default function Button({
   const isLoading = loadingProp ?? busy;
   const isDisabled = disabled || isLoading;
 
+  // When an onClick returns a promise we drive a local "busy" state so the
+  // button shows a spinner and locks until the round-trip resolves.
   const handleClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!onClick || isDisabled) return;
     const result = onClick(e);
@@ -50,18 +47,20 @@ export default function Button({
       {...rest}
       disabled={isDisabled}
       onClick={handleClick}
-      className={[
-        'inline-flex items-center justify-center gap-2',
-        'px-4 py-2 rounded-md text-sm font-medium',
-        'transition-all duration-150 ease-out',
-        'active:scale-[0.97] focus-visible:ring-1 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-50',
-        'disabled:cursor-not-allowed disabled:active:scale-100',
-        styles[variant],
-        className,
-      ].join(' ')}
+      className={[CLASS[variant], isLoading ? 'pointer-events-none' : '', className].join(' ')}
     >
-      {isLoading && <Spinner />}
-      <span>{isLoading ? loadingLabel : children}</span>
+      {/* Render children as DIRECT flex children of the button so the icon and
+          label sit in a row (the button class provides `inline-flex … gap-2`).
+          Wrapping them in a plain element would let Tailwind preflight's
+          `svg { display:block }` drop the label onto its own line. */}
+      {isLoading ? (
+        <>
+          <Spinner />
+          {loadingLabel}
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }
@@ -69,7 +68,7 @@ export default function Button({
 function Spinner() {
   return (
     <span
-      className="inline-block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"
+      className="inline-block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0"
       aria-hidden
     />
   );
