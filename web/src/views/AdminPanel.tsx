@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   FiMapPin, FiRefreshCw, FiPlusCircle, FiTrash2, FiNavigation,
-  FiSearch, FiMap, FiBriefcase, FiCrosshair,
+  FiSearch, FiMap, FiBriefcase,
 } from 'react-icons/fi';
 import Panel from '../components/Panel';
 import Button from '../components/Button';
@@ -44,7 +44,6 @@ export default function AdminPanel({ title, data }: Props) {
     <Panel
       title={title}
       subtitle="Place & manage boss-menu access points"
-      icon={<FiMapPin />}
       badge="ADMIN"
       width="w-[800px]"
       footer={
@@ -59,7 +58,7 @@ export default function AdminPanel({ title, data }: Props) {
           <motion.div variants={fadeUp} className="nex-card-interactive p-4 space-y-3">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-8 h-8 rounded-nex-sm text-nex-accent bg-nex-accent-dim border border-nex-border-bright [&>svg]:w-4 [&>svg]:h-4">
-                <FiCrosshair />
+                <FiNavigation />
               </span>
               <div>
                 <div className="font-semibold text-[14px] text-nex-bright leading-tight">Place at my position</div>
