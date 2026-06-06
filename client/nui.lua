@@ -47,7 +47,7 @@ local function refreshBoss()
     })
 end
 
-function OpenBossMenu(jobName, label)
+function OpenBossMenu(jobName, label, icon)
     if uiVisible then closeUI() end
 
     local ok = lib.callback.await('nex_bossmenu:openRequest', false, jobName)
@@ -63,6 +63,7 @@ function OpenBossMenu(jobName, label)
         view   = 'boss',
         title  = activeLabel,
         job    = jobName,
+        icon   = (type(icon) == 'string' and icon ~= '') and icon or nil,
         accent = (Config.UI and Config.UI.Accent) or '#ffffff',
     })
     refreshBoss()
@@ -170,8 +171,32 @@ RegisterNUICallback('admin:place', function(data, cb)
         return cb({ ok = false, msg = 'Pick a job' })
     end
     local coords = GetEntityCoords(PlayerPedId())
-    TriggerServerEvent('nex_bossmenu:adminAdd', jobName, { x = coords.x, y = coords.y, z = coords.z })
+    local opts = {
+        label = data and data.label,
+        icon  = data and data.icon,
+    }
+    TriggerServerEvent('nex_bossmenu:adminAdd', jobName, { x = coords.x, y = coords.y, z = coords.z }, opts)
     -- The server broadcasts the new list; refresh after a beat.
+    SetTimeout(400, refreshAdmin)
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('admin:update', function(data, cb)
+    local id = tonumber(data and data.id)
+    if not id then return cb({ ok = false, msg = 'Bad id' }) end
+
+    local patch = {}
+    if data.job   ~= nil then patch.job   = data.job   end
+    if data.label ~= nil then patch.label = data.label end
+    if data.icon  ~= nil then patch.icon  = data.icon  end
+    if data.useMyCoords == true then
+        local c = GetEntityCoords(PlayerPedId())
+        patch.coords = { x = c.x, y = c.y, z = c.z }
+    elseif type(data.coords) == 'table' then
+        patch.coords = data.coords
+    end
+
+    TriggerServerEvent('nex_bossmenu:adminUpdate', id, patch)
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
 end)
@@ -184,17 +209,40 @@ RegisterNUICallback('admin:delete', function(data, cb)
     cb({ ok = true })
 end)
 
-RegisterNUICallback('admin:waypoint', function(data, cb)
+RegisterNUICallback('admin:teleport', function(data, cb)
     local id = tonumber(data and data.id)
     if not id then return cb({ ok = false }) end
-    -- Re-fetch list to pick coords.
+    -- Re-verify admin server-side at action time.
+    local isAdmin = lib.callback.await('nex_bossmenu:isAdmin', false)
+    if not isAdmin then
+        Bridge.Notify('You are not authorized.', 'error')
+        return cb({ ok = false })
+    end
     local locations = lib.callback.await('nex_bossmenu:listLocations', false) or {}
     for _, l in ipairs(locations) do
         if l.id == id then
-            SetNewWaypoint(l.x, l.y)
-            Bridge.Notify('Waypoint set.', 'inform')
+            local ped = PlayerPedId()
+            -- Nudge Z slightly up so we don't spawn inside the ground.
+            SetEntityCoords(ped, l.x + 0.0, l.y + 0.0, l.z + 0.2, false, false, false, false)
+            SetEntityHeading(ped, 0.0)
+            Bridge.Notify(('Teleported to #%d'):format(id), 'success')
             break
         end
+    end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('openUrl', function(data, cb)
+    local url = data and data.url
+    if type(url) ~= 'string' or url == '' then return cb({ ok = false }) end
+    if not (url:match('^https?://') or url:match('^/')) then return cb({ ok = false }) end
+    -- invokeNative('openUrl:silent') is unreliable across FiveM builds and
+    -- gets eaten by the Steam overlay; clipboard + notify always works.
+    if lib and lib.setClipboard then
+        lib.setClipboard(url)
+        Bridge.Notify(('Copied to clipboard: %s'):format(url), 'inform')
+    else
+        Bridge.Notify(('Visit: %s'):format(url), 'inform')
     end
     cb({ ok = true })
 end)

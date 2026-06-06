@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  FiBriefcase, FiRefreshCw, FiArrowUpRight, FiArrowDownLeft, FiUsers,
+  FiRefreshCw, FiArrowUpRight, FiArrowDownLeft, FiUsers,
   FiCreditCard, FiUserPlus, FiUserCheck, FiUserX, FiDollarSign, FiChevronUp,
 } from 'react-icons/fi';
 import Panel from '../components/Panel';
@@ -17,6 +17,7 @@ const TAB_ORDER: Tab[] = ['overview', 'employees', 'hire'];
 type Props = {
   title: string;
   job: string;
+  icon?: string;
   data: BossData;
 };
 
@@ -24,7 +25,7 @@ function money(n: number): string {
   return `$${(n ?? 0).toLocaleString()}`;
 }
 
-export default function BossMenu({ title, job, data }: Props) {
+export default function BossMenu({ title, job, icon, data }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
   const [dir, setDir] = useState<1 | -1>(1);
   const opts = data.options ?? {};
@@ -44,7 +45,8 @@ export default function BossMenu({ title, job, data }: Props) {
     <Panel
       title={title}
       subtitle="Society management"
-      icon={<FiBriefcase />}
+      icon={icon ? <img src={icon} alt="" className="w-full h-full object-contain" /> : undefined}
+      iconBare={!!icon}
       badge={job}
       width="w-[760px]"
       footer={

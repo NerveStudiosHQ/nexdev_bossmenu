@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
     `y` DOUBLE NOT NULL,
     `z` DOUBLE NOT NULL,
     `label` VARCHAR(80) DEFAULT NULL,
+    `icon` VARCHAR(255) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     INDEX `idx_nex_bossmenu_job` (`job_name`)
@@ -70,6 +71,12 @@ local function backfillLabelColumn()
     end)
 end
 
+local function backfillIconColumn()
+    pcall(function()
+        MySQL.query.await('ALTER TABLE `nex_bossmenu` ADD COLUMN `icon` VARCHAR(255) DEFAULT NULL')
+    end)
+end
+
 CreateThread(function()
     Wait(500)
     local ok, err = pcall(function()
@@ -77,6 +84,7 @@ CreateThread(function()
         MySQL.query.await(SCHEMA)
         pcall(function() MySQL.query.await(SCHEMA_ALTER) end)
         backfillLabelColumn()
+        backfillIconColumn()
     end)
     if not ok then
         print(('^1[nex_bossmenu] Schema bootstrap failed: %s^7'):format(tostring(err)))
@@ -90,7 +98,7 @@ end)
 -- ---------------------------------------------------------------------------
 local function getAllLocations()
     local rows = MySQL.query.await([[
-        SELECT id, job_name AS job, x, y, z, label
+        SELECT id, job_name AS job, x, y, z, label, icon
         FROM nex_bossmenu
         ORDER BY id ASC
     ]]) or {}
@@ -173,7 +181,26 @@ lib.callback.register('nex_bossmenu:listLocations', function(source)
     return getAllLocations()
 end)
 
-RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords)
+local function sanitizeIcon(icon)
+    if type(icon) ~= 'string' then return nil end
+    icon = icon:gsub('^%s+', ''):gsub('%s+$', '')
+    if icon == '' then return nil end
+    if #icon > 255 then icon = icon:sub(1, 255) end
+    -- Only allow http(s) URLs. Defends against javascript:/data: injection
+    -- that would render in NUI.
+    if not (icon:match('^https?://') or icon:match('^/')) then return nil end
+    return icon
+end
+
+local function sanitizeLabel(label)
+    if type(label) ~= 'string' then return nil end
+    label = label:gsub('^%s+', ''):gsub('%s+$', '')
+    if label == '' then return nil end
+    if #label > 80 then label = label:sub(1, 80) end
+    return label
+end
+
+RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords, opts)
     local src = source
     if not Bridge.IsAdmin(src) then return end
     if (Config.JobBlacklist or {})[jobName] or not Bridge.JobExists(jobName) then
@@ -185,16 +212,73 @@ RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords)
         return
     end
 
-    local label = Bridge.GetJobLabel(jobName)
+    opts = type(opts) == 'table' and opts or {}
+    local label = sanitizeLabel(opts.label) or Bridge.GetJobLabel(jobName)
+    local icon  = sanitizeIcon(opts.icon)
+
     local newId = MySQL.insert.await(
-        'INSERT INTO nex_bossmenu (job_name, x, y, z, label) VALUES (?, ?, ?, ?, ?)',
-        { jobName, coords.x + 0.0, coords.y + 0.0, coords.z + 0.0, label }
+        'INSERT INTO nex_bossmenu (job_name, x, y, z, label, icon) VALUES (?, ?, ?, ?, ?, ?)',
+        { jobName, coords.x + 0.0, coords.y + 0.0, coords.z + 0.0, label, icon }
     )
 
     print(('^2[nex_bossmenu] %s placed location #%d for "%s"^7')
         :format(GetPlayerName(src) or src, newId or -1, jobName))
     broadcastLocations()
     Bridge.Notify(src, ('Placed %s boss menu (#%d)'):format(label, newId or -1), 'success')
+end)
+
+RegisterNetEvent('nex_bossmenu:adminUpdate', function(id, patch)
+    local src = source
+    if not Bridge.IsAdmin(src) then return end
+    id = tonumber(id)
+    if not id or type(patch) ~= 'table' then return end
+
+    local existing = MySQL.single.await(
+        'SELECT job_name AS job, x, y, z, label, icon FROM nex_bossmenu WHERE id = ?',
+        { id }
+    )
+    if not existing then
+        Bridge.Notify(src, 'Location not found.', 'error')
+        return
+    end
+
+    local jobName = existing.job
+    if patch.job and type(patch.job) == 'string' and patch.job ~= '' then
+        if (Config.JobBlacklist or {})[patch.job] or not Bridge.JobExists(patch.job) then
+            Bridge.Notify(src, ('Unknown or blacklisted job: %s'):format(patch.job), 'error')
+            return
+        end
+        jobName = patch.job
+    end
+
+    local x, y, z = existing.x, existing.y, existing.z
+    if type(patch.coords) == 'table' and patch.coords.x and patch.coords.y and patch.coords.z then
+        x, y, z = patch.coords.x + 0.0, patch.coords.y + 0.0, patch.coords.z + 0.0
+    end
+
+    -- Empty string for label/icon resets to default. nil = keep existing.
+    local label = existing.label
+    if patch.label ~= nil then
+        label = sanitizeLabel(patch.label) or Bridge.GetJobLabel(jobName)
+    elseif jobName ~= existing.job then
+        -- Job changed and caller didn't override label — refresh to the new job's label.
+        label = Bridge.GetJobLabel(jobName)
+    end
+
+    local icon = existing.icon
+    if patch.icon ~= nil then
+        icon = sanitizeIcon(patch.icon)
+    end
+
+    MySQL.update.await(
+        'UPDATE nex_bossmenu SET job_name = ?, x = ?, y = ?, z = ?, label = ?, icon = ? WHERE id = ?',
+        { jobName, x, y, z, label, icon, id }
+    )
+
+    print(('^2[nex_bossmenu] %s updated location #%d (job=%s)^7')
+        :format(GetPlayerName(src) or src, id, jobName))
+    broadcastLocations()
+    Bridge.Notify(src, ('Updated boss menu #%d'):format(id), 'success')
 end)
 
 RegisterNetEvent('nex_bossmenu:adminRemove', function(id)

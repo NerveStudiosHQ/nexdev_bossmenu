@@ -41,6 +41,7 @@ export default function App() {
 
   const [title, setTitle] = useState(isEnvBrowser() ? 'Vespucci Police Dept.' : 'Boss Menu');
   const [bossJob, setBossJob] = useState<string>(isEnvBrowser() ? 'police' : '');
+  const [bossIcon, setBossIcon] = useState<string | undefined>(undefined);
   const [bossData, setBossData] = useState<BossData>(isEnvBrowser() ? MOCK_BOSS : EMPTY_BOSS);
   const [adminData, setAdminData] = useState<AdminData>({ jobs: [], locations: [] });
 
@@ -52,6 +53,7 @@ export default function App() {
           setTitle(msg.data.title);
           if (msg.data.view === 'boss') {
             setBossJob(msg.data.job);
+            setBossIcon(msg.data.icon);
             setBossData(EMPTY_BOSS);
             setView('boss');
           } else if (msg.data.view === 'admin') {
@@ -108,7 +110,7 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.97, y: 10, transition: { duration: 0.18, ease: 'easeIn' } }}
               transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.9 }}
             >
-              {view === 'boss' && <BossMenu title={title} job={bossJob} data={bossData} />}
+              {view === 'boss' && <BossMenu title={title} job={bossJob} icon={bossIcon} data={bossData} />}
               {view === 'admin' && <AdminPanel title={title} data={adminData} />}
             </motion.div>
           </motion.div>

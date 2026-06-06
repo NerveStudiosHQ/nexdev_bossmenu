@@ -174,7 +174,7 @@ local function markerLoop(useTextUI)
                         lib.showTextUI(label, { position = pos })
                         if IsControlJustReleased(0, keyCode) then
                             lib.hideTextUI()
-                            OpenBossMenu(job.name, loc.label or job.label or job.name)
+                            OpenBossMenu(job.name, loc.label or job.label or job.name, loc.icon)
                         end
                     else
                         lib.hideTextUI()
@@ -230,6 +230,7 @@ function rebuildTargets()
     for _, loc in ipairs(Locations) do
         local jobName  = loc.job
         local jobLabel = loc.label or jobName
+        local jobIcon  = loc.icon
         local name     = zoneName(loc)
 
         -- We register a zone per location for every player regardless of
@@ -250,7 +251,7 @@ function rebuildTargets()
                             label       = label,
                             distance    = distance,
                             onSelect    = function()
-                                OpenBossMenu(jobName, jobLabel)
+                                OpenBossMenu(jobName, jobLabel, jobIcon)
                             end,
                             canInteract = function()
                                 local j = currentJob()
@@ -279,7 +280,7 @@ function rebuildTargets()
                                 icon  = icon,
                                 label = label,
                                 action = function()
-                                    OpenBossMenu(jobName, jobLabel)
+                                    OpenBossMenu(jobName, jobLabel, jobIcon)
                                 end,
                                 canInteract = function()
                                     local j = currentJob()

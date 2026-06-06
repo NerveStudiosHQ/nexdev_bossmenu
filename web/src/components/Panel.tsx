@@ -7,6 +7,9 @@ type Props = {
   title: string;
   subtitle?: string;
   icon?: ReactNode;
+  /** Skip the accent-gradient backdrop + glow on the icon container.
+   *  Use when the icon is a transparent image and the gradient would bleed through. */
+  iconBare?: boolean;
   /** Small text pill shown next to the title (e.g. the job name). */
   badge?: ReactNode;
   children: ReactNode;
@@ -20,7 +23,7 @@ type Props = {
 // drifting edge-light, a soft accent glow bleeding from the header, an
 // animated gradient icon badge, scrollable body, and a sunken footer bar.
 export default function Panel({
-  title, subtitle, icon, badge, children, footer, width = 'w-[520px]', onClose,
+  title, subtitle, icon, iconBare, badge, children, footer, width = 'w-[520px]', onClose,
 }: Props) {
   return (
     <div
@@ -38,7 +41,11 @@ export default function Panel({
             initial={{ scale: 0.6, opacity: 0, rotate: -12 }}
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
             transition={spring}
-            className="shrink-0 w-11 h-11 rounded-[13px] bg-gradient-accent flex items-center justify-center shadow-glow-accent text-accent-fg [&>svg]:w-[19px] [&>svg]:h-[19px]"
+            className={
+              iconBare
+                ? 'shrink-0 w-11 h-11 rounded-[13px] flex items-center justify-center overflow-hidden'
+                : 'shrink-0 w-11 h-11 rounded-[13px] bg-gradient-accent flex items-center justify-center shadow-glow-accent text-accent-fg [&>svg]:w-[19px] [&>svg]:h-[19px]'
+            }
           >
             {icon}
           </motion.div>
