@@ -47,14 +47,10 @@ export default function AdminPanel({ title, data }: Props) {
       icon={<FiMapPin />}
       badge="ADMIN"
       width="w-[800px]"
-      onClose={() => fetchNui('close')}
       footer={
-        <>
-          <Button variant="ghost" onClick={() => fetchNui('admin:refresh')}>
-            <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
-          </Button>
-          <Button variant="primary" onClick={() => fetchNui('close')}>Close</Button>
-        </>
+        <Button variant="ghost" onClick={() => fetchNui('admin:refresh')}>
+          <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
+        </Button>
       }
     >
       <motion.div variants={staggerContainer(0.06, 0.02)} initial="hidden" animate="show" className="space-y-5">

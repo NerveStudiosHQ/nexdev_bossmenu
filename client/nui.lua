@@ -13,21 +13,6 @@ local function send(action, data)
     SendNUIMessage({ action = action, data = data or {} })
 end
 
-local SOUND = {
-    open    = { 'SELECT',        'HUD_FRONTEND_DEFAULT_SOUNDSET' },
-    close   = { 'BACK',          'HUD_FRONTEND_DEFAULT_SOUNDSET' },
-    confirm = { 'CONFIRM_BEEP',  'HUD_MINI_GAME_SOUNDSET'        },
-    success = { 'WAYPOINT_SET',  'HUD_FRONTEND_DEFAULT_SOUNDSET' },
-    error   = { 'ERROR',         'HUD_FRONTEND_DEFAULT_SOUNDSET' },
-}
-
-local function playSound(kind)
-    if Config.UI and Config.UI.Sounds == false then return end
-    local s = SOUND[kind]
-    if not s then return end
-    PlaySoundFrontend(-1, s[1], s[2], true)
-end
-
 -- ---------------------------------------------------------------------------
 -- Open / close
 -- ---------------------------------------------------------------------------
@@ -37,7 +22,6 @@ local function closeUI()
     activeJob, activeLabel = nil, nil
     send('hide', {})
     setFocus(false, false)
-    playSound('close')
 end
 
 local function refreshBoss()
@@ -81,7 +65,6 @@ function OpenBossMenu(jobName, label)
         job    = jobName,
         accent = (Config.UI and Config.UI.Accent) or '#ffffff',
     })
-    playSound('open')
     refreshBoss()
 end
 
@@ -101,7 +84,6 @@ end)
 RegisterNUICallback('boss:withdraw', function(data, cb)
     local amount = tonumber(data and data.amount) or 0
     local ok, msg = lib.callback.await('nex_bossmenu:withdraw', false, activeJob, amount)
-    playSound(ok and 'success' or 'error')
     Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -110,7 +92,6 @@ end)
 RegisterNUICallback('boss:deposit', function(data, cb)
     local amount = tonumber(data and data.amount) or 0
     local ok, msg = lib.callback.await('nex_bossmenu:deposit', false, activeJob, amount)
-    playSound(ok and 'success' or 'error')
     Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -121,7 +102,6 @@ RegisterNUICallback('boss:promote', function(data, cb)
     local grade = tonumber(data and data.grade)
     if not identifier or not grade then return cb({ ok = false, msg = 'Bad input' }) end
     local ok, msg = lib.callback.await('nex_bossmenu:promote', false, activeJob, identifier, grade)
-    playSound(ok and 'success' or 'error')
     Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -131,7 +111,6 @@ RegisterNUICallback('boss:fire', function(data, cb)
     local identifier = data and data.identifier
     if not identifier then return cb({ ok = false, msg = 'Bad input' }) end
     local ok, msg = lib.callback.await('nex_bossmenu:fire', false, activeJob, identifier)
-    playSound(ok and 'success' or 'error')
     Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -146,7 +125,6 @@ RegisterNUICallback('boss:hire', function(data, cb)
     local identifier = data and data.identifier
     if not identifier then return cb({ ok = false, msg = 'Bad input' }) end
     local ok, msg = lib.callback.await('nex_bossmenu:hire', false, activeJob, identifier)
-    playSound(ok and 'success' or 'error')
     Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -178,7 +156,6 @@ local function openAdminPanel()
     uiVisible = true
     setFocus(true, true)
     send('show', { view = 'admin', title = 'Boss Menu Admin', accent = (Config.UI and Config.UI.Accent) or '#ffffff' })
-    playSound('open')
     refreshAdmin()
 end
 
@@ -194,7 +171,6 @@ RegisterNUICallback('admin:place', function(data, cb)
     end
     local coords = GetEntityCoords(PlayerPedId())
     TriggerServerEvent('nex_bossmenu:adminAdd', jobName, { x = coords.x, y = coords.y, z = coords.z })
-    playSound('confirm')
     -- The server broadcasts the new list; refresh after a beat.
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
@@ -204,7 +180,6 @@ RegisterNUICallback('admin:delete', function(data, cb)
     local id = tonumber(data and data.id)
     if not id then return cb({ ok = false, msg = 'Bad id' }) end
     TriggerServerEvent('nex_bossmenu:adminRemove', id)
-    playSound('confirm')
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
 end)

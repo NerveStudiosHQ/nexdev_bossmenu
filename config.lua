@@ -143,8 +143,6 @@ Config.JobPollMs = 2000
 -- =========================================================================
 Config.UI = {
     Enabled = true,
-    -- Sounds for open/close/confirm/error/success.
-    Sounds  = true,
     -- Accent color the whole UI themes around (buttons, glows, highlights,
     -- headings). Accepts a hex string ('#ffffff', '#c229ff') or an "r g b"
     -- triplet. Default is white for the clean monochrome look; recolor to

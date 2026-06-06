@@ -47,14 +47,10 @@ export default function BossMenu({ title, job, data }: Props) {
       icon={<FiBriefcase />}
       badge={job}
       width="w-[760px]"
-      onClose={() => fetchNui('close')}
       footer={
-        <>
-          <Button variant="ghost" onClick={() => fetchNui('boss:refresh')}>
-            <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
-          </Button>
-          <Button variant="primary" onClick={() => fetchNui('close')}>Close</Button>
-        </>
+        <Button variant="ghost" onClick={() => fetchNui('boss:refresh')}>
+          <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
+        </Button>
       }
     >
       <Tabs current={tab} onChange={changeTab} options={opts} employees={data.employees.length} />
@@ -464,13 +460,10 @@ function EmployeeActions({ employee, grades }: { employee: Employee; grades: Bos
 // ---------------------------------------------------------------------------
 function Hire() {
   const [players, setPlayers] = useState<Candidate[]>([]);
-  const [loading, setLoading] = useState(false);
 
   const refresh = async () => {
-    setLoading(true);
     const res = await fetchNui<{ ok: boolean; players: Candidate[] }>('boss:hireList');
     setPlayers(res?.players ?? []);
-    setLoading(false);
   };
 
   useEffect(() => {
@@ -482,14 +475,9 @@ function Hire() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[12px] text-nex-muted">
-          <span className="inline-flex w-1.5 h-1.5 rounded-full bg-nex-success animate-glow-pulse" />
-          Players within hiring distance of you.
-        </div>
-        <Button variant="ghost" onClick={refresh} loading={loading} loadingLabel="Scanning…">
-          <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
-        </Button>
+      <div className="flex items-center gap-2 text-[12px] text-nex-muted">
+        <span className="inline-flex w-1.5 h-1.5 rounded-full bg-nex-success animate-glow-pulse" />
+        Players within hiring distance of you.
       </div>
 
       <div className="max-h-[360px] overflow-y-auto -mx-1 px-1 scrollbar-hide">
