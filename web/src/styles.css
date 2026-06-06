@@ -186,7 +186,7 @@ input[type='range']::-moz-range-thumb {
     box-shadow: 0 0 0 3px rgb(var(--nex-accent-rgb) / 0.12), 0 0 18px -6px rgb(var(--nex-accent-rgb) / 0.4);
   }
   .nex-label {
-    @apply block text-[11px] font-semibold text-nex-subtle mb-1.5;
+    @apply block text-[13px] font-semibold text-nex-bright mb-1.5;
   }
 
   /* ─── Surfaces (faux-glass: layered translucency, no backdrop blur) ─── */
@@ -229,7 +229,7 @@ input[type='range']::-moz-range-thumb {
   }
 
   .nex-section-header {
-    @apply text-[11px] font-semibold text-nex-muted;
+    @apply text-[13px] font-semibold text-nex-bright;
   }
 }
 

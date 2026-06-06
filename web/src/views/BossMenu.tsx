@@ -198,12 +198,8 @@ function Overview({ data }: { data: BossData }) {
 
 function BalanceCard({ value }: { value: number }) {
   return (
-    <div className="col-span-8 relative nex-card overflow-hidden p-5">
-      <div
-        className="absolute -right-10 -top-10 w-44 h-44 rounded-full pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgb(var(--nex-accent-rgb) / 0.18), transparent 70%)' }}
-      />
-      <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-nex-muted">
+    <div className="col-span-8 relative nex-card p-5">
+      <div className="relative flex items-center gap-2 text-[13px] font-semibold text-nex-bright">
         <FiCreditCard className="w-3.5 h-3.5 text-nex-accent-soft" />
         Society Balance
       </div>
@@ -225,7 +221,7 @@ function BalanceCard({ value }: { value: number }) {
 function MiniStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="nex-card px-4 py-3 flex flex-col justify-center">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted [&>svg]:w-3 [&>svg]:h-3">
+      <div className="flex items-center gap-1.5 text-[12px] font-semibold text-nex-bright [&>svg]:w-3.5 [&>svg]:h-3.5">
         <span className="text-nex-accent-soft inline-flex">{icon}</span>
         {label}
       </div>

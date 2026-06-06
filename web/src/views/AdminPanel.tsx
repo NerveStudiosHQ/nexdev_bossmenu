@@ -122,7 +122,7 @@ export default function AdminPanel({ title, data }: Props) {
 
           {/* Stats card */}
           <motion.div variants={fadeUp} className="nex-card p-4">
-            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-nex-muted">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-nex-bright">
               <FiMap className="w-3.5 h-3.5 text-nex-accent-soft" /> Live counts
             </div>
             <div className="grid grid-cols-2 gap-3 mt-3">
@@ -135,7 +135,7 @@ export default function AdminPanel({ title, data }: Props) {
         {/* Existing locations */}
         <motion.div variants={fadeUp}>
           <div className="flex items-center justify-between mb-2.5">
-            <div className="nex-section-header uppercase tracking-[0.08em]">Existing Locations</div>
+            <div className="nex-section-header">Existing Locations</div>
             <div className="relative">
               <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-nex-dim pointer-events-none" />
               <input
@@ -385,7 +385,7 @@ function StatTile({ icon, label, value }: { icon: React.ReactNode; label: string
       initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}
       className="rounded-nex bg-black/40 border border-nex-border px-3 py-2.5"
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted [&>svg]:w-3 [&>svg]:h-3">
+      <div className="flex items-center gap-1.5 text-[12px] font-semibold text-nex-bright [&>svg]:w-3.5 [&>svg]:h-3.5">
         <span className="text-nex-accent-soft inline-flex">{icon}</span>
         {label}
       </div>

@@ -27,14 +27,8 @@ export default function Panel({
 }: Props) {
   return (
     <div
-      className={`${width} max-w-[94vw] max-h-[90vh] nex-glass nex-edge-light text-nex-text rounded-[20px] overflow-hidden flex flex-col relative`}
+      className={`${width} max-w-[94vw] max-h-[90vh] nex-glass text-nex-text rounded-[20px] overflow-hidden flex flex-col relative`}
     >
-      {/* Accent glow bleeding down from the header */}
-      <div
-        className="absolute inset-x-0 top-0 h-40 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 70% 100% at 30% 0%, rgb(var(--nex-accent-rgb) / 0.12), transparent 70%)' }}
-      />
-
       <header className="relative px-6 pt-5 pb-4 border-b border-nex-border flex items-center gap-4">
         {icon && (
           <motion.div
@@ -62,7 +56,7 @@ export default function Panel({
               {title}
             </motion.h1>
             {badge && (
-              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-subtle bg-white/[0.06] border border-nex-border rounded-full px-2 py-0.5 font-mono">
+              <span className="shrink-0 text-[12px] font-semibold tracking-tight text-nex-bright bg-white/[0.06] border border-nex-border rounded-full px-2.5 py-0.5">
                 {badge}
               </span>
             )}

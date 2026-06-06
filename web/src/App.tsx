@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { fetchNui, onNuiMessage, type AdminData, type BossData, type NuiMessage } from './nui';
 import { applyAccent } from './utils/theme';
 import { isEnvBrowser } from './utils/misc';
-import { Aurora } from './components/Aurora';
 import BossMenu from './views/BossMenu';
 import AdminPanel from './views/AdminPanel';
 
@@ -101,8 +100,6 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
           >
-            <Aurora />
-
             <motion.div
               className="relative pointer-events-auto"
               initial={{ opacity: 0, scale: 0.96, y: 16 }}

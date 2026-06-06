@@ -72,15 +72,6 @@ function ConfirmRoot({
             className="absolute inset-0 bg-black/80"
             onMouseDown={(e) => e.target === e.currentTarget && close(false)}
           />
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: opts.danger
-                ? 'radial-gradient(ellipse 500px 400px at 50% 50%, rgba(248,113,113,0.16), transparent 65%)'
-                : 'radial-gradient(ellipse 500px 400px at 50% 50%, rgb(var(--nex-accent-rgb) / 0.08), transparent 65%)',
-            }}
-          />
-
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
