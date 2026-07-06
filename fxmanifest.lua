@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 name 'nex_bossmenu'
-author 'NEX Development | Donk'
+author 'NEX.dev (donk & wreckz)'
 description 'Multi-framework boss menu (ESX / QBCore / QBX) with DB-driven access points and a React/Tailwind NUI.'
 version '1.0.3'
 
