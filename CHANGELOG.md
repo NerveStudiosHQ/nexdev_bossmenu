@@ -11,6 +11,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
 > (`curatedNotes()`), and posts them to Discord. With no matching section it falls
 > back to auto-generated notes parsed from commit messages.
 
+## v1.0.4
+
+Full localization support — no more hardcoded English.
+
+### Added
+- JSON locale system: `locales/en.json` + `locales/es.json` (131 strings) with automatic English fallback for missing keys
+- `Config.Locale` option — add your own language by copying `locales/en.json`, translating the values, and setting the language code
+- Complete Spanish translation out of the box
+
+### Changed
+- Every notification, error message, menu label, and admin panel string now comes from the locale files
+- The boss menu and admin panel UI receive the locale from the script, so the entire interface renders in the configured language
+- Interaction label defaults moved into the locale — the config `label` fields still work as optional overrides
+
 ## v1.0.3
 
 Baseline changelog entry for the current shipped release.
