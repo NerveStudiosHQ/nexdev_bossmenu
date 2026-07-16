@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FiCheck, FiChevronDown } from 'react-icons/fi';
+import { t } from '../locale';
 
 export type SelectOption<T extends string | number> = {
   value: T;
@@ -30,7 +31,7 @@ export default function Select<T extends string | number>({
   value,
   options,
   onChange,
-  placeholder = 'Select…',
+  placeholder,
   disabled,
   className = '',
   maxPanelHeight = 280,
@@ -115,7 +116,7 @@ export default function Select<T extends string | number>({
             className="nex-card shadow-modal overflow-y-auto p-1.5 text-nex-text"
           >
             {options.length === 0 && (
-              <div className="px-3 py-2 text-[12px] text-nex-dim">No options.</div>
+              <div className="px-3 py-2 text-[12px] text-nex-dim">{t('common.no_options')}</div>
             )}
             {options.map((o) => {
               const active = o.value === value;
@@ -164,7 +165,7 @@ export default function Select<T extends string | number>({
         ].join(' ')}
       >
         <span className={['truncate text-left flex-1', selected ? 'text-nex-bright' : 'text-nex-dim font-normal'].join(' ')}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : placeholder ?? t('common.select')}
         </span>
         <FiChevronDown className={['w-4 h-4 text-nex-muted transition-transform duration-200 shrink-0', open ? 'rotate-180' : ''].join(' ')} />
       </button>

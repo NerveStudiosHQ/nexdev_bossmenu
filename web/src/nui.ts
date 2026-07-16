@@ -70,7 +70,7 @@ export type AdminData = {
 };
 
 export type NuiMessage =
-  | { action: 'show'; data: ({ view: 'boss'; title: string; job: string; icon?: string } | { view: 'admin'; title: string }) & { accent?: string } }
+  | { action: 'show'; data: ({ view: 'boss'; title: string; job: string; icon?: string } | { view: 'admin'; title: string }) & { accent?: string; locale?: unknown } }
   | { action: 'hide'; data: Record<string, never> }
   | { action: 'boss:data'; data: BossData }
   | { action: 'admin:data'; data: AdminData };

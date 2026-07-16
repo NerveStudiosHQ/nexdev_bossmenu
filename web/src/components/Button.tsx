@@ -1,4 +1,5 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { t } from '../locale';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -21,7 +22,7 @@ export default function Button({
   variant = 'primary',
   className = '',
   loading: loadingProp,
-  loadingLabel = 'Working…',
+  loadingLabel,
   onClick,
   children,
   disabled,
@@ -56,7 +57,7 @@ export default function Button({
       {isLoading ? (
         <>
           <Spinner />
-          {loadingLabel}
+          {loadingLabel ?? t('common.working')}
         </>
       ) : (
         children

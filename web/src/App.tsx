@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { fetchNui, onNuiMessage, type AdminData, type BossData, type NuiMessage } from './nui';
+import { setLocale } from './locale';
 import { applyAccent } from './utils/theme';
 import { isEnvBrowser } from './utils/misc';
 import BossMenu from './views/BossMenu';
@@ -38,7 +39,9 @@ const MOCK_BOSS: BossData = {
 export default function App() {
   const [view, setView] = useState<View>(isEnvBrowser() ? 'boss' : null);
 
-  const [title, setTitle] = useState(isEnvBrowser() ? 'Vespucci Police Dept.' : 'Boss Menu');
+  // In-game the title always arrives with the `show` message before anything
+  // renders; the browser-preview seed is dev-only.
+  const [title, setTitle] = useState(isEnvBrowser() ? 'Vespucci Police Dept.' : '');
   const [bossJob, setBossJob] = useState<string>(isEnvBrowser() ? 'police' : '');
   const [bossIcon, setBossIcon] = useState<string | undefined>(undefined);
   const [bossData, setBossData] = useState<BossData>(isEnvBrowser() ? MOCK_BOSS : EMPTY_BOSS);
@@ -49,6 +52,7 @@ export default function App() {
       switch (msg.action) {
         case 'show': {
           applyAccent(msg.data.accent);
+          if (msg.data.locale) setLocale(msg.data.locale);
           setTitle(msg.data.title);
           if (msg.data.view === 'boss') {
             setBossJob(msg.data.job);

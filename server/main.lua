@@ -204,11 +204,11 @@ RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords, opts)
     local src = source
     if not Bridge.IsAdmin(src) then return end
     if (Config.JobBlacklist or {})[jobName] or not Bridge.JobExists(jobName) then
-        Bridge.Notify(src, ('Unknown or blacklisted job: %s'):format(tostring(jobName)), 'error')
+        Bridge.Notify(src, L('error.unknown_or_blacklisted', tostring(jobName)), 'error')
         return
     end
     if type(coords) ~= 'table' or not coords.x or not coords.y or not coords.z then
-        Bridge.Notify(src, 'Invalid coordinates.', 'error')
+        Bridge.Notify(src, L('error.invalid_coords'), 'error')
         return
     end
 
@@ -224,7 +224,7 @@ RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords, opts)
     print(('^2[nex_bossmenu] %s placed location #%d for "%s"^7')
         :format(GetPlayerName(src) or src, newId or -1, jobName))
     broadcastLocations()
-    Bridge.Notify(src, ('Placed %s boss menu (#%d)'):format(label, newId or -1), 'success')
+    Bridge.Notify(src, L('notify.placed', label, newId or -1), 'success')
 end)
 
 RegisterNetEvent('nex_bossmenu:adminUpdate', function(id, patch)
@@ -238,14 +238,14 @@ RegisterNetEvent('nex_bossmenu:adminUpdate', function(id, patch)
         { id }
     )
     if not existing then
-        Bridge.Notify(src, 'Location not found.', 'error')
+        Bridge.Notify(src, L('error.location_not_found'), 'error')
         return
     end
 
     local jobName = existing.job
     if patch.job and type(patch.job) == 'string' and patch.job ~= '' then
         if (Config.JobBlacklist or {})[patch.job] or not Bridge.JobExists(patch.job) then
-            Bridge.Notify(src, ('Unknown or blacklisted job: %s'):format(patch.job), 'error')
+            Bridge.Notify(src, L('error.unknown_or_blacklisted', patch.job), 'error')
             return
         end
         jobName = patch.job
@@ -278,7 +278,7 @@ RegisterNetEvent('nex_bossmenu:adminUpdate', function(id, patch)
     print(('^2[nex_bossmenu] %s updated location #%d (job=%s)^7')
         :format(GetPlayerName(src) or src, id, jobName))
     broadcastLocations()
-    Bridge.Notify(src, ('Updated boss menu #%d'):format(id), 'success')
+    Bridge.Notify(src, L('notify.updated', id), 'success')
 end)
 
 RegisterNetEvent('nex_bossmenu:adminRemove', function(id)
@@ -290,9 +290,9 @@ RegisterNetEvent('nex_bossmenu:adminRemove', function(id)
     local affected = MySQL.update.await('DELETE FROM nex_bossmenu WHERE id = ?', { id })
     if affected and affected > 0 then
         broadcastLocations()
-        Bridge.Notify(src, ('Removed boss menu #%d'):format(id), 'success')
+        Bridge.Notify(src, L('notify.removed', id), 'success')
     else
-        Bridge.Notify(src, 'Location not found.', 'error')
+        Bridge.Notify(src, L('error.location_not_found'), 'error')
     end
 end)
 
@@ -316,42 +316,42 @@ end)
 lib.callback.register('nex_bossmenu:withdraw', function(source, jobName, amount)
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 or amount > (Config.MaxTransaction or math.huge) then
-        return false, 'Invalid amount.'
+        return false, L('error.invalid_amount')
     end
-    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
+    if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
 
-    if not Bridge.RemoveSociety(jobName, amount, 'Society withdrawal') then
-        return false, 'Insufficient society funds.'
+    if not Bridge.RemoveSociety(jobName, amount, L('reason.withdraw')) then
+        return false, L('error.insufficient_society')
     end
-    if not Bridge.AddPlayerMoney(source, amount, 'Society withdrawal') then
+    if not Bridge.AddPlayerMoney(source, amount, L('reason.withdraw')) then
         -- Refund the society if the player payout failed (e.g. logged out
         -- between the two ops). Better to leave society whole than to
         -- silently lose money.
-        Bridge.AddSociety(jobName, amount, 'Society withdrawal refund')
-        return false, 'Could not credit your account.'
+        Bridge.AddSociety(jobName, amount, L('reason.withdraw_refund'))
+        return false, L('error.credit_failed')
     end
-    return true, ('Withdrew $%s'):format(amount)
+    return true, L('notify.withdrew', amount)
 end)
 
 lib.callback.register('nex_bossmenu:deposit', function(source, jobName, amount)
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 or amount > (Config.MaxTransaction or math.huge) then
-        return false, 'Invalid amount.'
+        return false, L('error.invalid_amount')
     end
-    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
+    if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
 
     if Bridge.GetPlayerMoney(source) < amount then
-        return false, 'You do not have that much.'
+        return false, L('error.not_enough_money')
     end
-    if not Bridge.RemovePlayerMoney(source, amount, 'Society deposit') then
-        return false, 'Could not debit your account.'
+    if not Bridge.RemovePlayerMoney(source, amount, L('reason.deposit')) then
+        return false, L('error.debit_failed')
     end
-    if not Bridge.AddSociety(jobName, amount, 'Society deposit') then
+    if not Bridge.AddSociety(jobName, amount, L('reason.deposit')) then
         -- Refund the player rather than silently lose their money.
-        Bridge.AddPlayerMoney(source, amount, 'Society deposit refund')
-        return false, 'Society account write failed.'
+        Bridge.AddPlayerMoney(source, amount, L('reason.deposit_refund'))
+        return false, L('error.society_write_failed')
     end
-    return true, ('Deposited $%s'):format(amount)
+    return true, L('notify.deposited', amount)
 end)
 
 lib.callback.register('nex_bossmenu:getEmployees', function(source, jobName)
@@ -382,7 +382,7 @@ local function findOnlinePlayerForBoss(source, jobName)
                             source     = sid,
                             identifier = Bridge.GetIdentifier(p),
                             name       = Bridge.GetName(p),
-                            job        = theirJob and theirJob.label or 'Unknown',
+                            job        = theirJob and theirJob.label or L('common.unknown'),
                         }
                     end
                 end
@@ -398,11 +398,11 @@ lib.callback.register('nex_bossmenu:getOnlineCandidates', function(source, jobNa
 end)
 
 lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
-    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
-    if not Bridge.JobExists(jobName) then return false, 'Unknown job.' end
+    if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
+    if not Bridge.JobExists(jobName) then return false, L('error.unknown_job') end
 
     local target, targetSrc = Bridge.FindOnlineByIdentifier(identifier)
-    if not target then return false, 'Target not online.' end
+    if not target then return false, L('error.target_not_online') end
 
     -- Re-check proximity at action time — they may have walked away after
     -- the menu opened.
@@ -411,14 +411,14 @@ lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
     local maxDist = tonumber(Config.HireDistance) or 5.0
     if bossPed == 0 or tgtPed == 0
        or #(GetEntityCoords(bossPed) - GetEntityCoords(tgtPed)) > maxDist then
-        return false, 'Candidate is no longer near you.'
+        return false, L('error.candidate_left')
     end
 
     local ok, err = Bridge.SetJob(targetSrc, jobName, 0)
     if not ok then
         print(('^1[nex_bossmenu] hire failed on %s for %s -> %s : %s^7')
             :format(Bridge.Framework(), Bridge.GetName(target), jobName, tostring(err)))
-        return false, err or 'Hire failed.'
+        return false, err or L('error.hire_failed')
     end
     -- Flush the new job to disk so the next employees query (which reads
     -- the DB for offline rows) sees it without waiting for the periodic
@@ -428,12 +428,12 @@ lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
 
     print(('^2[nex_bossmenu] %s hired %s into %s (%s)^7')
         :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(target), jobName, Bridge.Framework()))
-    Bridge.Notify(targetSrc, ('You have been hired to %s'):format(Bridge.GetJobLabel(jobName)), 'success')
-    return true, ('Hired %s'):format(Bridge.GetName(target))
+    Bridge.Notify(targetSrc, L('notify.hired_you', Bridge.GetJobLabel(jobName)), 'success')
+    return true, L('notify.hired', Bridge.GetName(target))
 end)
 
 lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
-    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
+    if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
 
     -- A boss can't fire themselves. The Employees list happily shows them
     -- because they're still part of the society, but acting on themselves
@@ -441,7 +441,7 @@ lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
     local self = Bridge.GetPlayer(source)
     local selfId = self and Bridge.GetIdentifier(self)
     if selfId and selfId == identifier then
-        return false, 'You cannot fire yourself.'
+        return false, L('error.fire_self')
     end
 
     -- Resolve target — online OR offline. We need their current job to
@@ -472,12 +472,12 @@ lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
         end
     end
 
-    if not currentJobName then return false, 'Could not resolve target.' end
-    if currentJobName ~= jobName then return false, 'Target is not in your job.' end
+    if not currentJobName then return false, L('error.resolve_target') end
+    if currentJobName ~= jobName then return false, L('error.not_in_job') end
 
     local row = Bridge.GetGradeRow(jobName, currentGrade)
     if row and (row.isboss or (Config.BossGradeNames or {})[row.name] == true) then
-        return false, 'Cannot fire a boss.'
+        return false, L('error.fire_boss')
     end
 
     if online then
@@ -487,35 +487,35 @@ lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
         if not ok then
             print(('^1[nex_bossmenu] fire failed on %s for %s from %s : %s^7')
                 :format(Bridge.Framework(), Bridge.GetName(online), jobName, tostring(err)))
-            return false, err or 'Fire failed.'
+            return false, err or L('error.fire_failed')
         end
         Bridge.SavePlayer(onlineSrc)
         print(('^2[nex_bossmenu] %s fired %s from %s (%s)^7')
             :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(online), jobName, Bridge.Framework()))
-        Bridge.Notify(onlineSrc, ('You have been fired from %s'):format(Bridge.GetJobLabel(jobName)), 'inform')
-        return true, ('Fired %s'):format(Bridge.GetName(online))
+        Bridge.Notify(onlineSrc, L('notify.fired_you', Bridge.GetJobLabel(jobName)), 'inform')
+        return true, L('notify.fired', Bridge.GetName(online))
     end
 
     local ok = Bridge.SetJobOffline(identifier, 'unemployed', 0)
-    if not ok then return false, 'Offline fire failed.' end
+    if not ok then return false, L('error.offline_fire_failed') end
     print(('^2[nex_bossmenu] %s fired offline %s from %s (%s)^7')
         :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), identifier, jobName, Bridge.Framework()))
-    return true, 'Fired (offline).'
+    return true, L('notify.fired_offline')
 end)
 
 lib.callback.register('nex_bossmenu:promote', function(source, jobName, identifier, grade)
-    if not Bridge.IsBoss(source, jobName) then return false, 'Not authorized.' end
+    if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
     grade = tonumber(grade)
-    if not grade then return false, 'Invalid grade.' end
+    if not grade then return false, L('error.invalid_grade') end
 
     local self = Bridge.GetPlayer(source)
     local selfId = self and Bridge.GetIdentifier(self)
     if selfId and selfId == identifier then
-        return false, 'You cannot change your own grade.'
+        return false, L('error.change_own_grade')
     end
 
     if not Bridge.GetGradeRow(jobName, grade) then
-        return false, 'That grade does not exist for this job.'
+        return false, L('error.grade_not_exist')
     end
 
     -- Don't allow promoting someone above your own grade (matches qbx_management).
@@ -524,22 +524,22 @@ lib.callback.register('nex_bossmenu:promote', function(source, jobName, identifi
         -- but allow if the boss grade itself is the requested grade (i.e. self-equiv)
         local bossGradeRow = Bridge.GetGradeRow(jobName, bossJob.grade)
         if not (bossGradeRow and bossGradeRow.isboss) then
-            return false, 'You cannot promote above your own rank.'
+            return false, L('error.promote_above')
         end
     end
 
     local online, onlineSrc = Bridge.FindOnlineByIdentifier(identifier)
     if online then
         local theirs = Bridge.GetPlayerJob(onlineSrc)
-        if not theirs or theirs.name ~= jobName then return false, 'Target is not in your job.' end
+        if not theirs or theirs.name ~= jobName then return false, L('error.not_in_job') end
         local ok, err = Bridge.SetJob(onlineSrc, jobName, grade)
-        if not ok then return false, err or 'Promote failed.' end
+        if not ok then return false, err or L('error.promote_failed') end
         Bridge.SavePlayer(onlineSrc)
-        Bridge.Notify(onlineSrc, 'Your grade has been updated.', 'inform')
-        return true, ('Updated %s'):format(Bridge.GetName(online))
+        Bridge.Notify(onlineSrc, L('notify.grade_updated'), 'inform')
+        return true, L('notify.updated_employee', Bridge.GetName(online))
     end
 
     local ok = Bridge.SetJobOffline(identifier, jobName, grade)
-    if not ok then return false, 'Offline update failed.' end
-    return true, 'Updated (offline).'
+    if not ok then return false, L('error.offline_update_failed') end
+    return true, L('notify.updated_offline')
 end)

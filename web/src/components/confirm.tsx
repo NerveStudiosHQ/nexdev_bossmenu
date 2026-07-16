@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FiAlertTriangle, FiHelpCircle, FiX } from 'react-icons/fi';
+import { t } from '../locale';
 
 export type ConfirmOptions = {
   title: string;
@@ -116,14 +117,14 @@ function ConfirmRoot({
 
             <div className="px-5 pb-5 flex gap-2">
               <button onClick={() => close(false)} className="nex-btn flex-1">
-                {opts.cancelLabel ?? 'Cancel'}
+                {opts.cancelLabel ?? t('common.cancel')}
               </button>
               <button
                 onClick={() => close(true)}
                 className={(opts.danger ? 'nex-btn-danger' : 'nex-btn-primary') + ' flex-1'}
                 autoFocus
               >
-                {opts.confirmLabel ?? 'Confirm'}
+                {opts.confirmLabel ?? t('common.confirm')}
               </button>
             </div>
           </motion.div>

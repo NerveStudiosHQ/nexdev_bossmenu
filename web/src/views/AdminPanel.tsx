@@ -11,6 +11,7 @@ import Button from '../components/Button';
 import Select from '../components/Select';
 import { confirm } from '../components/confirm';
 import { fetchNui, type AdminData, type LocationRow } from '../nui';
+import { t } from '../locale';
 import { fadeUp, spring, staggerContainer, useCountUp } from '../utils/motion';
 import { openExternal } from '../utils/misc';
 
@@ -57,12 +58,12 @@ export default function AdminPanel({ title, data }: Props) {
   return (
     <Panel
       title={title}
-      subtitle="Place & manage boss-menu access points"
-      badge="ADMIN"
+      subtitle={t('admin.subtitle')}
+      badge={t('admin.badge')}
       width="w-[800px]"
       footer={
         <Button variant="ghost" onClick={() => fetchNui('admin:refresh')}>
-          <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
+          <FiRefreshCw className="w-3.5 h-3.5" /> {t('common.refresh')}
         </Button>
       }
     >
@@ -73,15 +74,15 @@ export default function AdminPanel({ title, data }: Props) {
             <div className="flex items-start gap-2.5">
               <IconPreview url={newIcon} fallback={<FiNavigation />} />
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-[14px] text-nex-bright leading-tight">Place at my position</div>
-                <div className="text-[11px] text-nex-muted mt-0.5">Drops a marker for the selected job here.</div>
+                <div className="font-semibold text-[14px] text-nex-bright leading-tight">{t('admin.place_title')}</div>
+                <div className="text-[11px] text-nex-muted mt-0.5">{t('admin.place_desc')}</div>
               </div>
             </div>
 
             <Select
               value={selectedJob || null}
               onChange={(v) => setSelectedJob(v)}
-              placeholder={data.jobs.length === 0 ? 'No jobs available' : 'Pick a job…'}
+              placeholder={data.jobs.length === 0 ? t('admin.no_jobs') : t('admin.pick_job')}
               disabled={data.jobs.length === 0}
               options={data.jobs.map((j) => ({ value: j.name, label: j.label, hint: j.name }))}
               maxPanelHeight={320}
@@ -91,7 +92,7 @@ export default function AdminPanel({ title, data }: Props) {
               type="text"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              placeholder="Custom label (optional)"
+              placeholder={t('admin.label_placeholder')}
               className="nex-input text-[12px] !py-1.5"
               maxLength={80}
             />
@@ -100,7 +101,7 @@ export default function AdminPanel({ title, data }: Props) {
               type="url"
               value={newIcon}
               onChange={(e) => setNewIcon(e.target.value)}
-              placeholder="Icon URL (https://…)"
+              placeholder={t('admin.icon_placeholder')}
               className="nex-input text-[12px] !py-1.5 font-mono"
               maxLength={255}
             />
@@ -110,12 +111,12 @@ export default function AdminPanel({ title, data }: Props) {
               onClick={() => openExternal(FIVEMANAGE_URL)}
               className="inline-flex items-center gap-1.5 text-[11px] text-nex-muted hover:text-nex-accent-soft transition-colors"
             >
-              <FiExternalLink className="w-3 h-3" /> Host icons on FiveManage
+              <FiExternalLink className="w-3 h-3" /> {t('admin.host_icons')}
             </button>
 
             <div className="flex justify-end">
               <Button variant="primary" onClick={onPlace} disabled={!selectedJob}>
-                <FiPlusCircle className="w-3.5 h-3.5" /> Place Here
+                <FiPlusCircle className="w-3.5 h-3.5" /> {t('admin.place_here')}
               </Button>
             </div>
           </motion.div>
@@ -123,11 +124,11 @@ export default function AdminPanel({ title, data }: Props) {
           {/* Stats card */}
           <motion.div variants={fadeUp} className="nex-card p-4">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-nex-bright">
-              <FiMap className="w-3.5 h-3.5 text-nex-accent-soft" /> Live counts
+              <FiMap className="w-3.5 h-3.5 text-nex-accent-soft" /> {t('admin.live_counts')}
             </div>
             <div className="grid grid-cols-2 gap-3 mt-3">
-              <StatTile icon={<FiMapPin />} label="Locations" value={locCount} />
-              <StatTile icon={<FiBriefcase />} label="Eligible jobs" value={jobCount} />
+              <StatTile icon={<FiMapPin />} label={t('admin.locations')} value={locCount} />
+              <StatTile icon={<FiBriefcase />} label={t('admin.eligible_jobs')} value={jobCount} />
             </div>
           </motion.div>
         </div>
@@ -135,13 +136,13 @@ export default function AdminPanel({ title, data }: Props) {
         {/* Existing locations */}
         <motion.div variants={fadeUp}>
           <div className="flex items-center justify-between mb-2.5">
-            <div className="nex-section-header">Existing Locations</div>
+            <div className="nex-section-header">{t('admin.existing')}</div>
             <div className="relative">
               <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-nex-dim pointer-events-none" />
               <input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter…"
+                placeholder={t('admin.filter_placeholder')}
                 className="nex-input !py-1.5 !pl-8 w-52 text-[12px]"
               />
             </div>
@@ -154,10 +155,10 @@ export default function AdminPanel({ title, data }: Props) {
                   <FiMapPin className="w-6 h-6" />
                 </div>
                 <div className="text-[14px] font-semibold text-nex-subtle">
-                  {data.locations.length === 0 ? 'No locations yet' : 'No matches'}
+                  {data.locations.length === 0 ? t('admin.no_locations_title') : t('admin.no_matches_title')}
                 </div>
                 <div className="text-[12px] text-nex-muted mt-1">
-                  {data.locations.length === 0 ? 'Place one above to get started.' : 'Try a different filter.'}
+                  {data.locations.length === 0 ? t('admin.no_locations_body') : t('admin.no_matches_body')}
                 </div>
               </div>
             ) : (
@@ -228,37 +229,37 @@ function LocationItem({
             {loc.x.toFixed(1)}, {loc.y.toFixed(1)}, {loc.z.toFixed(1)}
           </div>
           <div className="text-[10px] text-nex-dim font-mono tabular-nums">
-            {loc.distance !== undefined ? `${loc.distance.toFixed(1)} m away` : '—'}
+            {loc.distance !== undefined ? t('admin.distance_away', loc.distance.toFixed(1)) : '—'}
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => fetchNui('admin:teleport', { id: loc.id })}
             className="nex-btn-ghost p-2 hover:!text-nex-accent-soft"
-            title="Teleport here"
+            title={t('admin.teleport')}
           >
             <FiZap className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={onEdit}
             className={`nex-btn-ghost p-2 ${isEditing ? '!text-nex-accent-soft' : ''}`}
-            title={isEditing ? 'Close editor' : 'Edit'}
+            title={isEditing ? t('admin.close_editor') : t('admin.edit')}
           >
             <FiEdit2 className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={async () => {
               const ok = await confirm({
-                title: `Delete location #${loc.id}?`,
-                body: `Job: ${loc.label || loc.job}\nCoords: ${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)}`,
-                confirmLabel: 'Delete',
+                title: t('admin.delete_confirm_title', loc.id),
+                body: t('admin.delete_confirm_body', loc.label || loc.job, `${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)}`),
+                confirmLabel: t('common.delete'),
                 danger: true,
               });
               if (!ok) return;
               await fetchNui('admin:delete', { id: loc.id });
             }}
             className="nex-btn-ghost p-2 hover:!text-nex-danger"
-            title="Delete location"
+            title={t('admin.delete_location')}
           >
             <FiTrash2 className="w-3.5 h-3.5" />
           </button>
@@ -323,7 +324,7 @@ function EditDrawer({
     <div className="px-3.5 py-3 space-y-3">
       <div className="grid grid-cols-2 gap-2.5">
         <div>
-          <div className="nex-label mb-1">Job</div>
+          <div className="nex-label mb-1">{t('admin.job')}</div>
           <Select
             value={job}
             onChange={(v) => setJob(v)}
@@ -332,12 +333,12 @@ function EditDrawer({
           />
         </div>
         <div>
-          <div className="nex-label mb-1">Label</div>
+          <div className="nex-label mb-1">{t('admin.label')}</div>
           <input
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="(default = job label)"
+            placeholder={t('admin.label_default_placeholder')}
             className="nex-input text-[12px] !py-1.5"
             maxLength={80}
           />
@@ -345,12 +346,12 @@ function EditDrawer({
       </div>
 
       <div>
-        <div className="nex-label mb-1">Icon URL</div>
+        <div className="nex-label mb-1">{t('admin.icon_url')}</div>
         <input
           type="url"
           value={icon}
           onChange={(e) => setIcon(e.target.value)}
-          placeholder="https://…   (leave empty to clear)"
+          placeholder={t('admin.icon_clear_placeholder')}
           className="nex-input text-[12px] !py-1.5 font-mono"
           maxLength={255}
         />
@@ -364,15 +365,15 @@ function EditDrawer({
           className="accent-nex-accent"
         />
         <FiCrosshair className="w-3.5 h-3.5 text-nex-accent-soft" />
-        Move coords to my current position
+        {t('admin.move_coords')}
       </label>
 
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="ghost" onClick={onCancel}>
-          <FiX className="w-3.5 h-3.5" /> Cancel
+          <FiX className="w-3.5 h-3.5" /> {t('common.cancel')}
         </Button>
         <Button variant="primary" onClick={onSave} disabled={!dirty}>
-          <FiSave className="w-3.5 h-3.5" /> Save
+          <FiSave className="w-3.5 h-3.5" /> {t('common.save')}
         </Button>
       </div>
     </div>

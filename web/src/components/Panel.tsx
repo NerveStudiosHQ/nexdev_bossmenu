@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { FiX } from 'react-icons/fi';
+import { t } from '../locale';
 import { spring } from '../utils/motion';
 
 type Props = {
@@ -70,7 +71,7 @@ export default function Panel({
             whileTap={{ scale: 0.9 }}
             transition={spring}
             onClick={onClose}
-            title="Close (Esc)"
+            title={t('common.close_esc')}
             className="shrink-0 nex-btn-ghost p-2"
           >
             <FiX className="w-4 h-4" />

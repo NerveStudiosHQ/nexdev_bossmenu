@@ -9,6 +9,7 @@ import Button from '../components/Button';
 import Select from '../components/Select';
 import { confirm } from '../components/confirm';
 import { fetchNui, type BossData, type Candidate, type Employee } from '../nui';
+import { t } from '../locale';
 import { fadeUp, slideVariants, spring, staggerContainer, useCountUp } from '../utils/motion';
 
 type Tab = 'overview' | 'employees' | 'hire';
@@ -44,14 +45,14 @@ export default function BossMenu({ title, job, icon, data }: Props) {
   return (
     <Panel
       title={title}
-      subtitle="Society management"
+      subtitle={t('boss.subtitle')}
       icon={icon ? <img src={icon} alt="" className="w-full h-full object-contain" /> : undefined}
       iconBare={!!icon}
       badge={job}
       width="w-[760px]"
       footer={
         <Button variant="ghost" onClick={() => fetchNui('boss:refresh')}>
-          <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
+          <FiRefreshCw className="w-3.5 h-3.5" /> {t('common.refresh')}
         </Button>
       }
     >
@@ -82,9 +83,9 @@ function Tabs({
   employees: number;
 }) {
   const tabs: { id: Tab; label: string; icon: React.ReactNode; count?: number; visible: boolean }[] = [
-    { id: 'overview',  label: 'Overview',  icon: <FiCreditCard />, visible: true },
-    { id: 'employees', label: 'Employees', icon: <FiUsers />, count: employees, visible: options.employees !== false },
-    { id: 'hire',      label: 'Hire',      icon: <FiUserPlus />, visible: options.hire !== false },
+    { id: 'overview',  label: t('boss.tabs.overview'),  icon: <FiCreditCard />, visible: true },
+    { id: 'employees', label: t('boss.tabs.employees'), icon: <FiUsers />, count: employees, visible: options.employees !== false },
+    { id: 'hire',      label: t('boss.tabs.hire'),      icon: <FiUserPlus />, visible: options.hire !== false },
   ];
 
   return (
@@ -157,8 +158,8 @@ function Overview({ data }: { data: BossData }) {
       <motion.div variants={fadeUp} className="grid grid-cols-12 gap-3">
         <BalanceCard value={balance} />
         <div className="col-span-4 grid grid-rows-2 gap-3">
-          <MiniStat icon={<FiUsers />} label="Employees" value={String(data.employees.length)} />
-          <MiniStat icon={<FiDollarSign />} label="Max / Tx" value={money(maxTx)} />
+          <MiniStat icon={<FiUsers />} label={t('boss.employees')} value={String(data.employees.length)} />
+          <MiniStat icon={<FiDollarSign />} label={t('boss.max_tx')} value={money(maxTx)} />
         </div>
       </motion.div>
 
@@ -168,12 +169,12 @@ function Overview({ data }: { data: BossData }) {
             <AmountAction
               tone="up"
               icon={<FiArrowUpRight />}
-              label="Withdraw"
-              hint={`Society → your wallet · max ${money(maxTx)} per tx`}
+              label={t('boss.withdraw')}
+              hint={t('boss.withdraw_hint', money(maxTx))}
               value={withdrawAmt}
               setValue={setWithdrawAmt}
               max={Math.min(maxTx, Math.max(0, data.balance))}
-              cta="Withdraw"
+              cta={t('boss.withdraw')}
               onSubmit={onWithdraw}
             />
           )}
@@ -181,12 +182,12 @@ function Overview({ data }: { data: BossData }) {
             <AmountAction
               tone="down"
               icon={<FiArrowDownLeft />}
-              label="Deposit"
-              hint="Your wallet → the society account"
+              label={t('boss.deposit')}
+              hint={t('boss.deposit_hint')}
               value={depositAmt}
               setValue={setDepositAmt}
               max={maxTx}
-              cta="Deposit"
+              cta={t('boss.deposit')}
               onSubmit={onDeposit}
             />
           )}
@@ -201,7 +202,7 @@ function BalanceCard({ value }: { value: number }) {
     <div className="col-span-8 relative nex-card p-5">
       <div className="relative flex items-center gap-2 text-[13px] font-semibold text-nex-bright">
         <FiCreditCard className="w-3.5 h-3.5 text-nex-accent-soft" />
-        Society Balance
+        {t('boss.balance')}
       </div>
       <div className="relative mt-2 text-[40px] leading-none font-extrabold text-nex-bright tabular-nums" style={{ textShadow: '0 2px 24px rgb(var(--nex-accent-rgb) / 0.35)' }}>
         ${value.toLocaleString()}
@@ -291,7 +292,7 @@ function AmountAction({
             onClick={() => setValue(String(max))}
             className="px-2 py-1 rounded-nex-sm text-[11px] font-semibold text-nex-subtle bg-white/[0.04] border border-nex-border hover:border-nex-border-bright hover:text-nex-bright transition-colors"
           >
-            Max
+            {t('common.max')}
           </button>
         )}
       </div>
@@ -323,7 +324,7 @@ function Employees({ data }: { data: BossData }) {
   }, [employees]);
 
   if (employees.length === 0) {
-    return <EmptyState icon={<FiUsers />} title="No employees" body="Nobody is employed in this society yet." />;
+    return <EmptyState icon={<FiUsers />} title={t('boss.no_employees_title')} body={t('boss.no_employees_body')} />;
   }
 
   return (
@@ -356,7 +357,7 @@ function Employees({ data }: { data: BossData }) {
                 <Avatar name={e.name} online={e.online} />
                 <div className="relative z-10 min-w-0 flex-1">
                   <div className={`text-[13px] font-semibold truncate ${active ? 'text-nex-bright' : 'text-nex-text'}`}>{e.name}</div>
-                  <div className="text-[11px] text-nex-muted truncate">{e.grade_label || `Grade ${e.grade}`}</div>
+                  <div className="text-[11px] text-nex-muted truncate">{e.grade_label || t('common.grade', e.grade)}</div>
                 </div>
                 <StatusBadge online={e.online} />
               </motion.button>
@@ -381,7 +382,7 @@ function Employees({ data }: { data: BossData }) {
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="h-full flex items-center text-[12px] text-nex-muted leading-relaxed"
             >
-              Select an employee to promote, demote, or fire them.
+              {t('boss.select_employee')}
             </motion.div>
           )}
         </AnimatePresence>
@@ -406,10 +407,10 @@ function EmployeeActions({ employee, grades }: { employee: Employee; grades: Bos
 
   const onFire = async () => {
     const ok = await confirm({
-      title: `Fire ${employee.name}?`,
-      body: 'They will be set to unemployed. This cannot be undone from here.',
-      confirmLabel: 'Fire',
-      cancelLabel: 'Keep',
+      title: t('boss.fire_confirm_title', employee.name),
+      body: t('boss.fire_confirm_body'),
+      confirmLabel: t('boss.fire'),
+      cancelLabel: t('boss.keep'),
       danger: true,
     });
     if (!ok) return;
@@ -422,31 +423,31 @@ function EmployeeActions({ employee, grades }: { employee: Employee; grades: Bos
         <Avatar name={employee.name} online={employee.online} size="lg" />
         <div className="min-w-0">
           <div className="font-bold text-[15px] text-nex-bright leading-tight truncate">{employee.name}</div>
-          <div className="text-[11px] text-nex-muted mt-0.5">{employee.grade_label || `Grade ${employee.grade}`}</div>
+          <div className="text-[11px] text-nex-muted mt-0.5">{employee.grade_label || t('common.grade', employee.grade)}</div>
         </div>
       </div>
 
       <div className="space-y-2">
-        <div className="nex-label flex items-center gap-1.5"><FiChevronUp className="w-3 h-3" /> Set Grade</div>
+        <div className="nex-label flex items-center gap-1.5"><FiChevronUp className="w-3 h-3" /> {t('boss.set_grade')}</div>
         <Select
           value={grade}
           onChange={(v) => setGrade(v)}
           options={sorted.map((g) => ({
             value: g.grade,
             label: `${g.grade} — ${g.label}`,
-            hint: g.isboss ? 'boss' : undefined,
+            hint: g.isboss ? t('common.boss') : undefined,
           }))}
         />
         <div className="pt-1 flex justify-end">
           <Button variant="primary" onClick={onApply} disabled={!dirty}>
-            <FiUserCheck className="w-3.5 h-3.5" /> {dirty ? 'Apply' : 'No change'}
+            <FiUserCheck className="w-3.5 h-3.5" /> {dirty ? t('common.apply') : t('boss.no_change')}
           </Button>
         </div>
       </div>
 
       <div className="border-t border-nex-border pt-4">
         <Button variant="danger" onClick={onFire} className="w-full">
-          <FiUserX className="w-4 h-4" /> Fire Employee
+          <FiUserX className="w-4 h-4" /> {t('boss.fire_employee')}
         </Button>
       </div>
     </div>
@@ -475,12 +476,12 @@ function Hire() {
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-[12px] text-nex-muted">
         <span className="inline-flex w-1.5 h-1.5 rounded-full bg-nex-success animate-glow-pulse" />
-        Players within hiring distance of you.
+        {t('boss.hire_nearby')}
       </div>
 
       <div className="max-h-[360px] overflow-y-auto -mx-1 px-1 scrollbar-hide">
         {players.length === 0 ? (
-          <EmptyState icon={<FiUserPlus />} title="No nearby candidates" body="Have them stand next to you, then refresh." />
+          <EmptyState icon={<FiUserPlus />} title={t('boss.no_candidates_title')} body={t('boss.no_candidates_body')} />
         ) : (
           <motion.div variants={staggerContainer(0.04, 0.02)} initial="hidden" animate="show" className="space-y-1.5">
             {players.map((p) => (
@@ -498,7 +499,7 @@ function Hire() {
                   variant="primary"
                   onClick={async () => { await fetchNui('boss:hire', { identifier: p.identifier }); refresh(); }}
                 >
-                  <FiUserPlus className="w-3.5 h-3.5" /> Hire
+                  <FiUserPlus className="w-3.5 h-3.5" /> {t('boss.hire')}
                 </Button>
               </motion.div>
             ))}
@@ -529,7 +530,7 @@ function StatusBadge({ online }: { online: boolean }) {
       online ? 'text-nex-success bg-nex-success-dim border-nex-success/30' : 'text-nex-dim bg-white/[0.03] border-nex-border'
     }`}>
       <span className={`w-1.5 h-1.5 rounded-full ${online ? 'bg-nex-success animate-glow-pulse' : 'bg-nex-dim'}`} />
-      {online ? 'Online' : 'Offline'}
+      {online ? t('common.online') : t('common.offline')}
     </span>
   );
 }

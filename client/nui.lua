@@ -29,7 +29,7 @@ local function refreshBoss()
 
     local ok = lib.callback.await('nex_bossmenu:openRequest', false, activeJob)
     if not ok then
-        Bridge.Notify('You are not the boss of this society.', 'error')
+        Bridge.Notify(L('notify.not_boss'), 'error')
         closeUI()
         return
     end
@@ -52,7 +52,7 @@ function OpenBossMenu(jobName, label, icon)
 
     local ok = lib.callback.await('nex_bossmenu:openRequest', false, jobName)
     if not ok then
-        Bridge.Notify('You are not the boss of this society.', 'error')
+        Bridge.Notify(L('notify.not_boss'), 'error')
         return
     end
 
@@ -65,6 +65,7 @@ function OpenBossMenu(jobName, label, icon)
         job    = jobName,
         icon   = (type(icon) == 'string' and icon ~= '') and icon or nil,
         accent = (Config.UI and Config.UI.Accent) or '#ffffff',
+        locale = L('ui'),
     })
     refreshBoss()
 end
@@ -85,7 +86,7 @@ end)
 RegisterNUICallback('boss:withdraw', function(data, cb)
     local amount = tonumber(data and data.amount) or 0
     local ok, msg = lib.callback.await('nex_bossmenu:withdraw', false, activeJob, amount)
-    Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
+    Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
 end)
@@ -93,7 +94,7 @@ end)
 RegisterNUICallback('boss:deposit', function(data, cb)
     local amount = tonumber(data and data.amount) or 0
     local ok, msg = lib.callback.await('nex_bossmenu:deposit', false, activeJob, amount)
-    Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
+    Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
 end)
@@ -101,18 +102,18 @@ end)
 RegisterNUICallback('boss:promote', function(data, cb)
     local identifier = data and data.identifier
     local grade = tonumber(data and data.grade)
-    if not identifier or not grade then return cb({ ok = false, msg = 'Bad input' }) end
+    if not identifier or not grade then return cb({ ok = false, msg = L('error.bad_input') }) end
     local ok, msg = lib.callback.await('nex_bossmenu:promote', false, activeJob, identifier, grade)
-    Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
+    Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
 end)
 
 RegisterNUICallback('boss:fire', function(data, cb)
     local identifier = data and data.identifier
-    if not identifier then return cb({ ok = false, msg = 'Bad input' }) end
+    if not identifier then return cb({ ok = false, msg = L('error.bad_input') }) end
     local ok, msg = lib.callback.await('nex_bossmenu:fire', false, activeJob, identifier)
-    Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
+    Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
 end)
@@ -124,9 +125,9 @@ end)
 
 RegisterNUICallback('boss:hire', function(data, cb)
     local identifier = data and data.identifier
-    if not identifier then return cb({ ok = false, msg = 'Bad input' }) end
+    if not identifier then return cb({ ok = false, msg = L('error.bad_input') }) end
     local ok, msg = lib.callback.await('nex_bossmenu:hire', false, activeJob, identifier)
-    Bridge.Notify(msg or (ok and 'Done' or 'Failed'), ok and 'success' or 'error')
+    Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
 end)
@@ -150,13 +151,18 @@ end
 local function openAdminPanel()
     local ok = lib.callback.await('nex_bossmenu:isAdmin', false)
     if not ok then
-        Bridge.Notify('You are not authorized.', 'error')
+        Bridge.Notify(L('notify.not_authorized'), 'error')
         return
     end
     adminVisible = true
     uiVisible = true
     setFocus(true, true)
-    send('show', { view = 'admin', title = 'Boss Menu Admin', accent = (Config.UI and Config.UI.Accent) or '#ffffff' })
+    send('show', {
+        view   = 'admin',
+        title  = L('ui.admin.title'),
+        accent = (Config.UI and Config.UI.Accent) or '#ffffff',
+        locale = L('ui'),
+    })
     refreshAdmin()
 end
 
@@ -168,7 +174,7 @@ end)
 RegisterNUICallback('admin:place', function(data, cb)
     local jobName = data and data.job
     if type(jobName) ~= 'string' or jobName == '' then
-        return cb({ ok = false, msg = 'Pick a job' })
+        return cb({ ok = false, msg = L('error.pick_job') })
     end
     local coords = GetEntityCoords(PlayerPedId())
     local opts = {
@@ -183,7 +189,7 @@ end)
 
 RegisterNUICallback('admin:update', function(data, cb)
     local id = tonumber(data and data.id)
-    if not id then return cb({ ok = false, msg = 'Bad id' }) end
+    if not id then return cb({ ok = false, msg = L('error.bad_id') }) end
 
     local patch = {}
     if data.job   ~= nil then patch.job   = data.job   end
@@ -203,7 +209,7 @@ end)
 
 RegisterNUICallback('admin:delete', function(data, cb)
     local id = tonumber(data and data.id)
-    if not id then return cb({ ok = false, msg = 'Bad id' }) end
+    if not id then return cb({ ok = false, msg = L('error.bad_id') }) end
     TriggerServerEvent('nex_bossmenu:adminRemove', id)
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
@@ -215,7 +221,7 @@ RegisterNUICallback('admin:teleport', function(data, cb)
     -- Re-verify admin server-side at action time.
     local isAdmin = lib.callback.await('nex_bossmenu:isAdmin', false)
     if not isAdmin then
-        Bridge.Notify('You are not authorized.', 'error')
+        Bridge.Notify(L('notify.not_authorized'), 'error')
         return cb({ ok = false })
     end
     local locations = lib.callback.await('nex_bossmenu:listLocations', false) or {}
@@ -225,7 +231,7 @@ RegisterNUICallback('admin:teleport', function(data, cb)
             -- Nudge Z slightly up so we don't spawn inside the ground.
             SetEntityCoords(ped, l.x + 0.0, l.y + 0.0, l.z + 0.2, false, false, false, false)
             SetEntityHeading(ped, 0.0)
-            Bridge.Notify(('Teleported to #%d'):format(id), 'success')
+            Bridge.Notify(L('notify.teleported', id), 'success')
             break
         end
     end
@@ -240,9 +246,9 @@ RegisterNUICallback('openUrl', function(data, cb)
     -- gets eaten by the Steam overlay; clipboard + notify always works.
     if lib and lib.setClipboard then
         lib.setClipboard(url)
-        Bridge.Notify(('Copied to clipboard: %s'):format(url), 'inform')
+        Bridge.Notify(L('notify.copied', url), 'inform')
     else
-        Bridge.Notify(('Visit: %s'):format(url), 'inform')
+        Bridge.Notify(L('notify.visit', url), 'inform')
     end
     cb({ ok = true })
 end)

@@ -120,7 +120,7 @@ end)
 
 function Bridge.Notify(message, kind, title)
     lib.notify({
-        title       = title or 'Boss Menu',
+        title       = title or L('notify.title'),
         description = message,
         type        = kind or 'inform',
         position    = 'top-right',

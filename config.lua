@@ -1,6 +1,16 @@
 Config = {}
 
 -- =========================================================================
+-- Locale
+-- =========================================================================
+-- Language for every player-facing string (locales/<code>.json). To add a
+-- language: copy locales/en.json to e.g. locales/de.json, translate the
+-- values (keep the keys and the %s / %d placeholders in the same order),
+-- then set Config.Locale = 'de'. Missing or invalid locales fall back to
+-- English.
+Config.Locale = 'en'
+
+-- =========================================================================
 -- Framework selection
 -- =========================================================================
 -- 'auto'   — detect at runtime (qbx_core > qb-core > es_extended)
@@ -33,18 +43,19 @@ Config.DrawDistance     = 15.0
 Config.Interaction = {
     mode = 'textui',
 
-    -- Used by 'textui' mode.
+    -- Used by 'textui' mode. The prompt text lives in locales/<lang>.json
+    -- ('interact.textui_label'); set `label = '...'` here to override it.
     textui = {
         key      = 'E',
         keyCode  = 38,            -- INPUT_PICKUP (E by default)
-        label    = '[E] Open Boss Menu',
         position = 'right-center', -- ox_lib textUI positions
     },
 
     -- Used by 'target' mode. Both ox_target and qb-target accept this shape.
+    -- The option text lives in locales/<lang>.json ('interact.target_label');
+    -- set `label = '...'` here to override it.
     target = {
         icon     = 'fas fa-briefcase',
-        label    = 'Open Boss Menu',
         distance = 2.0,           -- how close the eye-target activates
         radius   = 1.0,           -- sphere zone radius around the marker
     },

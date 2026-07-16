@@ -156,7 +156,7 @@ end
 -- Marker draw loop is shared by both modes; only the prompt logic differs.
 local function markerLoop(useTextUI)
     local textCfg = (Config.Interaction and Config.Interaction.textui) or {}
-    local label   = textCfg.label   or '[E] Open Boss Menu'
+    local label   = textCfg.label   or L('interact.textui_label')
     local pos     = textCfg.position or 'right-center'
     local keyCode = tonumber(textCfg.keyCode) or 38
 
@@ -223,7 +223,7 @@ function rebuildTargets()
 
     local t = (Config.Interaction and Config.Interaction.target) or {}
     local icon     = t.icon     or 'fas fa-briefcase'
-    local label    = t.label    or 'Open Boss Menu'
+    local label    = t.label    or L('interact.target_label')
     local distance = tonumber(t.distance) or 2.0
     local radius   = tonumber(t.radius)   or 1.0
 

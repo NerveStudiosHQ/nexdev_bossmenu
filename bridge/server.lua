@@ -126,15 +126,15 @@ function Bridge.GetIdentifier(player)
 end
 
 function Bridge.GetName(player)
-    if not player then return 'Unknown' end
+    if not player then return L('common.unknown') end
     if framework == FW_QBX or framework == FW_QB then
         local ci = player.PlayerData and player.PlayerData.charinfo
         if ci then return ('%s %s'):format(ci.firstname or '', ci.lastname or '') end
     elseif framework == FW_ESX then
         if player.getName then return player.getName() end
-        return player.name or 'Unknown'
+        return player.name or L('common.unknown')
     end
-    return 'Unknown'
+    return L('common.unknown')
 end
 
 function Bridge.GetSource(player)
@@ -244,7 +244,7 @@ function Bridge.GetJobGrades(jobName)
             list[#list + 1] = {
                 grade  = tonumber(grade),
                 name   = data.name or ('grade_' .. grade),
-                label  = data.name or ('Grade ' .. grade),
+                label  = data.name or L('common.grade', grade),
                 salary = data.payment or 0,
                 isboss = data.isboss == true,
             }
@@ -259,7 +259,7 @@ function Bridge.GetJobGrades(jobName)
             list[#list + 1] = {
                 grade  = tonumber(grade),
                 name   = data.name or ('grade_' .. grade),
-                label  = data.name or ('Grade ' .. grade),
+                label  = data.name or L('common.grade', grade),
                 salary = data.payment or 0,
                 isboss = data.isboss == true,
             }
@@ -277,7 +277,7 @@ function Bridge.GetJobGrades(jobName)
             list[#list + 1] = {
                 grade  = tonumber(r.grade),
                 name   = nm,
-                label  = r.label or nm or ('Grade ' .. r.grade),
+                label  = r.label or nm or L('common.grade', r.grade),
                 salary = tonumber(r.salary) or 0,
                 isboss = (Config.BossGradeNames or {})[nm] == true,
             }
@@ -545,7 +545,7 @@ function Bridge.GetEmployees(jobName)
                 name        = name,
                 grade       = grade,
                 grade_name  = gradeData and gradeData.name or '',
-                grade_label = gradeData and gradeData.name or ('Grade ' .. grade),
+                grade_label = gradeData and gradeData.name or L('common.grade', grade),
                 online      = online,
             }
         end
@@ -578,7 +578,7 @@ function Bridge.GetEmployees(jobName)
                         name        = ('%s %s'):format(ci.firstname or '', ci.lastname or ''),
                         grade       = grade,
                         grade_name  = gradeData and gradeData.name or (jb.grade and jb.grade.name) or '',
-                        grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or ('Grade ' .. grade),
+                        grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or L('common.grade', grade),
                         online      = true,
                     }
                 end
@@ -601,7 +601,7 @@ function Bridge.GetEmployees(jobName)
                     name        = ('%s %s'):format(ci.firstname or '', ci.lastname or ''),
                     grade       = grade,
                     grade_name  = gradeData and gradeData.name or (jb.grade and jb.grade.name) or '',
-                    grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or ('Grade ' .. grade),
+                    grade_label = gradeData and gradeData.name or (jb.grade and jb.grade.name) or L('common.grade', grade),
                     online      = false,
                 }
             end
@@ -633,7 +633,7 @@ function Bridge.GetEmployees(jobName)
                         name        = Bridge.GetName(xp),
                         grade       = tonumber(jb.grade) or 0,
                         grade_name  = jb.grade_name or '',
-                        grade_label = jb.grade_label or jb.grade_name or ('Grade ' .. (jb.grade or 0)),
+                        grade_label = jb.grade_label or jb.grade_name or L('common.grade', jb.grade or 0),
                         online      = true,
                     }
                 end
@@ -655,7 +655,7 @@ function Bridge.GetEmployees(jobName)
                     name        = ('%s %s'):format(r.firstname or '', r.lastname or ''),
                     grade       = tonumber(r.job_grade),
                     grade_name  = r.grade_name or '',
-                    grade_label = r.grade_label or r.grade_name or ('Grade ' .. (r.job_grade or 0)),
+                    grade_label = r.grade_label or r.grade_name or L('common.grade', r.job_grade or 0),
                     online      = false,
                 }
             end
@@ -696,7 +696,7 @@ function Bridge.AddPlayerMoney(source, amount, reason)
     local p = Bridge.GetPlayer(source)
     if not p then return false end
     local acc = account()
-    reason = reason or 'Society withdrawal'
+    reason = reason or L('reason.withdraw')
     if framework == FW_QBX or framework == FW_QB then
         p.Functions.AddMoney(acc, amount, reason)
         return true
@@ -715,7 +715,7 @@ function Bridge.RemovePlayerMoney(source, amount, reason)
     local p = Bridge.GetPlayer(source)
     if not p then return false end
     local acc = account()
-    reason = reason or 'Society deposit'
+    reason = reason or L('reason.deposit')
     if framework == FW_QBX or framework == FW_QB then
         local have = (p.PlayerData and p.PlayerData.money and p.PlayerData.money[acc]) or 0
         if have < amount then return false end
@@ -791,12 +791,12 @@ function Bridge.AddSociety(jobName, amount, reason)
 
     if backend == 'qb-management' then
         local ok, success = pcall(function()
-            return exports['qb-management']:AddMoney(jobName, amount, reason or 'Society deposit')
+            return exports['qb-management']:AddMoney(jobName, amount, reason or L('reason.deposit'))
         end)
         return ok and (success ~= false)
     elseif backend == 'qb-banking' then
         local ok, success = pcall(function()
-            return exports['qb-banking']:AddMoney(jobName, amount, reason or 'Society deposit')
+            return exports['qb-banking']:AddMoney(jobName, amount, reason or L('reason.deposit'))
         end)
         return ok and (success ~= false)
     elseif backend == 'esx_addonaccount' then
@@ -818,12 +818,12 @@ function Bridge.RemoveSociety(jobName, amount, reason)
 
     if backend == 'qb-management' then
         local ok, success = pcall(function()
-            return exports['qb-management']:RemoveMoney(jobName, amount, reason or 'Society withdrawal')
+            return exports['qb-management']:RemoveMoney(jobName, amount, reason or L('reason.withdraw'))
         end)
         return ok and (success ~= false)
     elseif backend == 'qb-banking' then
         local ok, success = pcall(function()
-            return exports['qb-banking']:RemoveMoney(jobName, amount, reason or 'Society withdrawal')
+            return exports['qb-banking']:RemoveMoney(jobName, amount, reason or L('reason.withdraw'))
         end)
         return ok and (success ~= false)
     elseif backend == 'esx_addonaccount' then
@@ -893,7 +893,7 @@ end
 -- ---------------------------------------------------------------------------
 function Bridge.Notify(source, message, kind, title)
     TriggerClientEvent('ox_lib:notify', source, {
-        title       = title or 'Boss Menu',
+        title       = title or L('notify.title'),
         description = message,
         type        = kind or 'inform',
         position    = 'top-right',
