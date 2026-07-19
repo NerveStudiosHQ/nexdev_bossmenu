@@ -53,7 +53,7 @@ function OpenBossMenu(jobName, label, icon)
     local ok = lib.callback.await('nex_bossmenu:openRequest', false, jobName)
     if not ok then
         Bridge.Notify(L('notify.not_boss'), 'error')
-        return
+        return false
     end
 
     activeJob, activeLabel = jobName, label or jobName
@@ -68,6 +68,7 @@ function OpenBossMenu(jobName, label, icon)
         locale = L('ui'),
     })
     refreshBoss()
+    return true
 end
 
 -- ---------------------------------------------------------------------------

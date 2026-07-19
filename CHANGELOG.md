@@ -11,6 +11,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 > (`curatedNotes()`), and posts them to Discord. With no matching section it falls
 > back to auto-generated notes parsed from commit messages.
 
+## v1.0.5 
+- Added Exports
+
 ## v1.0.4
 
 Full localization support — no more hardcoded English.

@@ -297,6 +297,33 @@ function rebuildTargets()
     end
 end
 
+-- ---------------------------------------------------------------------------
+-- Export: let other resources open the boss menu directly.
+-- jobName defaults to the player's current job; label/icon fall back to the
+-- nearest matching location entry. Access is still validated server-side by
+-- the openRequest callback, so this can't be used to bypass boss checks.
+-- ---------------------------------------------------------------------------
+exports('openBossMenu', function(jobName, label, icon)
+    local job = currentJob()
+    jobName = jobName or (job and job.name)
+    if not jobName then return false end
+
+    if not label and job and job.name == jobName then
+        label = job.label
+    end
+    if not label or not icon then
+        for _, loc in ipairs(Locations) do
+            if loc.job == jobName then
+                label = label or loc.label
+                icon  = icon  or loc.icon
+                break
+            end
+        end
+    end
+
+    return OpenBossMenu(jobName, label or jobName, icon) == true
+end)
+
 -- Kick the right loop on boot. Mode is decided once at start; if a server
 -- swaps modes at runtime they need to restart the resource (consistent with
 -- how target zones / textui state are managed elsewhere).

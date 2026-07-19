@@ -212,6 +212,27 @@ chat command.
 
 ---
 
+## Exports
+
+### Client
+
+```lua
+-- Open the boss menu for the player's current job:
+exports.nex_bossmenu:openBossMenu()
+
+-- Or for a specific job (label and icon are optional):
+exports.nex_bossmenu:openBossMenu('police', 'LSPD', 'shield')
+```
+
+Returns `true` if the menu opened, `false` if no job could be resolved or
+the server denied access. Access is always validated server-side — a
+player who isn't a boss of the job just gets the "not a boss" notification,
+so other resources can call this without doing their own permission checks.
+(Every data/action callback re-checks boss status on the server too, so
+even bypassing this export entirely gains nothing.)
+
+---
+
 ## Permissions
 
 | Path                | Effect                                                            |
