@@ -112,12 +112,18 @@
       "hire_nearby": "Players within hiring distance of you.",
       "no_candidates_title": "No nearby candidates",
       "no_candidates_body": "Have them stand next to you, then refresh.",
-      "hire": "Hire"
+      "hire": "Hire",
+      "treasury": "Treasury",
+      "salary": "Salary",
+      "online_count": "%s online",
+      "search_employees": "Search employees…",
+      "search_candidates": "Search nearby players…",
+      "roster": "Roster"
     },
     "admin": {
       "title": "Boss Menu Admin",
       "subtitle": "Place & manage boss-menu access points",
-      "badge": "ADMIN",
+      "badge": "Admin",
       "place_title": "Place at my position",
       "place_desc": "Drops a marker for the selected job here.",
       "no_jobs": "No jobs available",

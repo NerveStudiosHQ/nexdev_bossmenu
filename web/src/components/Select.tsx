@@ -113,10 +113,10 @@ export default function Select<T extends string | number>({
               maxHeight: maxPanelHeight,
               zIndex: 10000,
             }}
-            className="nex-card shadow-modal overflow-y-auto p-1.5 text-nex-text"
+            className="overflow-y-auto bg-[#25262b] border border-[#373a40] rounded-ox shadow-modal"
           >
             {options.length === 0 && (
-              <div className="px-3 py-2 text-[12px] text-nex-dim">{t('common.no_options')}</div>
+              <div className="px-3.5 py-2.5 text-[13px] text-zinc-500">{t('common.no_options')}</div>
             )}
             {options.map((o) => {
               const active = o.value === value;
@@ -129,15 +129,15 @@ export default function Select<T extends string | number>({
                     setOpen(false);
                   }}
                   className={[
-                    'w-full text-left px-3 py-2 rounded-nex-sm text-[13px] transition-colors',
+                    'w-full text-left px-3.5 py-2.5 text-[14px] font-medium transition-colors',
                     'flex items-center justify-between gap-3',
-                    active ? 'bg-white/[0.12] text-nex-bright' : 'text-nex-text hover:bg-white/[0.06]',
+                    active ? 'bg-[#2c2e33] text-white' : 'text-zinc-300 hover:bg-[#2c2e33] hover:text-white',
                   ].join(' ')}
                 >
-                  <span className="truncate font-medium">{o.label}</span>
+                  <span className="truncate">{o.label}</span>
                   <span className="flex items-center gap-2 shrink-0">
-                    {o.hint && <span className="text-[11px] text-nex-dim font-mono">{o.hint}</span>}
-                    {active && <FiCheck className="w-3.5 h-3.5 text-nex-accent" />}
+                    {o.hint && <span className="text-[12px] text-zinc-500 tabular-nums">{o.hint}</span>}
+                    {active && <FiCheck className="w-3.5 h-3.5 text-white" />}
                   </span>
                 </button>
               );
@@ -157,17 +157,17 @@ export default function Select<T extends string | number>({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={[
-          'w-full inline-flex items-center justify-between gap-2 nex-input cursor-pointer',
-          'hover:border-nex-border-bright',
+          'w-full inline-flex items-center justify-between gap-2 ox-input cursor-pointer',
+          'hover:border-[#5c5f66]',
           open ? '!border-white/45' : '',
           disabled ? 'opacity-50 cursor-not-allowed' : '',
           className,
         ].join(' ')}
       >
-        <span className={['truncate text-left flex-1', selected ? 'text-nex-bright' : 'text-nex-dim font-normal'].join(' ')}>
+        <span className={['truncate text-left flex-1', selected ? 'text-white' : 'text-zinc-500 font-normal'].join(' ')}>
           {selected ? selected.label : placeholder ?? t('common.select')}
         </span>
-        <FiChevronDown className={['w-4 h-4 text-nex-muted transition-transform duration-200 shrink-0', open ? 'rotate-180' : ''].join(' ')} />
+        <FiChevronDown className={['w-4 h-4 text-zinc-400 transition-transform duration-200 shrink-0', open ? 'rotate-180' : ''].join(' ')} />
       </button>
       {panel}
     </>

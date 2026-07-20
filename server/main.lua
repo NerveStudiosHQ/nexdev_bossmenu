@@ -1,9 +1,9 @@
 -- ============================================================================
--- nex_bossmenu — Server (locations + boss/admin callbacks)
+-- nexdev_bossmenu — Server (locations + boss/admin callbacks)
 -- ============================================================================
 -- All framework-specific work goes through Bridge (bridge/server.lua). This
 -- file is concerned with:
---   * the nex_bossmenu table (CRUD + broadcast)
+--   * the nexdev_bossmenu table (CRUD + broadcast)
 --   * gating callbacks on isBoss / isAdmin
 --   * forwarding hire / fire / promote / withdraw / deposit through the bridge
 --
@@ -15,7 +15,7 @@
 -- Schema
 -- ---------------------------------------------------------------------------
 local SCHEMA = [[
-CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
+CREATE TABLE IF NOT EXISTS `nexdev_bossmenu` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `job_name` VARCHAR(60) NOT NULL,
     `x` DOUBLE NOT NULL,
@@ -25,12 +25,12 @@ CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
     `icon` VARCHAR(255) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_nex_bossmenu_job` (`job_name`)
+    INDEX `idx_nexdev_bossmenu_job` (`job_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 ]]
 
 local SCHEMA_ALTER = [[
-ALTER TABLE `nex_bossmenu`
+ALTER TABLE `nexdev_bossmenu`
     CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ]]
 
@@ -45,21 +45,21 @@ local function migrateLegacyTable()
     )
     if not legacy then return end
     local already = MySQL.single.await(
-        "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'nex_bossmenu'"
+        "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'nexdev_bossmenu'"
     )
     if already then
         -- Both exist (shouldn't happen, but defend against it). Leave the
         -- legacy alone so an operator can manually copy/drop.
-        print('^3[nex_bossmenu] Both `boss_menu_locations` and `nex_bossmenu` exist — leaving legacy table untouched. Drop it manually after verifying the migration.^7')
+        print('^3[nexdev_bossmenu] Both `boss_menu_locations` and `nexdev_bossmenu` exist — leaving legacy table untouched. Drop it manually after verifying the migration.^7')
         return
     end
     local ok, err = pcall(function()
-        MySQL.query.await('RENAME TABLE `boss_menu_locations` TO `nex_bossmenu`')
+        MySQL.query.await('RENAME TABLE `boss_menu_locations` TO `nexdev_bossmenu`')
     end)
     if ok then
-        print('^2[nex_bossmenu] Migrated `boss_menu_locations` -> `nex_bossmenu`.^7')
+        print('^2[nexdev_bossmenu] Migrated `boss_menu_locations` -> `nexdev_bossmenu`.^7')
     else
-        print(('^1[nex_bossmenu] Failed to rename legacy table: %s^7'):format(tostring(err)))
+        print(('^1[nexdev_bossmenu] Failed to rename legacy table: %s^7'):format(tostring(err)))
     end
 end
 
@@ -67,13 +67,13 @@ local function backfillLabelColumn()
     -- Older versions of the schema (pre-4.0) did not have a label column.
     -- ADD IF NOT EXISTS is MariaDB-only, so wrap it.
     pcall(function()
-        MySQL.query.await('ALTER TABLE `nex_bossmenu` ADD COLUMN `label` VARCHAR(80) DEFAULT NULL')
+        MySQL.query.await('ALTER TABLE `nexdev_bossmenu` ADD COLUMN `label` VARCHAR(80) DEFAULT NULL')
     end)
 end
 
 local function backfillIconColumn()
     pcall(function()
-        MySQL.query.await('ALTER TABLE `nex_bossmenu` ADD COLUMN `icon` VARCHAR(255) DEFAULT NULL')
+        MySQL.query.await('ALTER TABLE `nexdev_bossmenu` ADD COLUMN `icon` VARCHAR(255) DEFAULT NULL')
     end)
 end
 
@@ -87,9 +87,9 @@ CreateThread(function()
         backfillIconColumn()
     end)
     if not ok then
-        print(('^1[nex_bossmenu] Schema bootstrap failed: %s^7'):format(tostring(err)))
+        print(('^1[nexdev_bossmenu] Schema bootstrap failed: %s^7'):format(tostring(err)))
     else
-        print('^2[nex_bossmenu] Schema ready.^7')
+        print('^2[nexdev_bossmenu] Schema ready.^7')
     end
 end)
 
@@ -99,7 +99,7 @@ end)
 local function getAllLocations()
     local rows = MySQL.query.await([[
         SELECT id, job_name AS job, x, y, z, label, icon
-        FROM nex_bossmenu
+        FROM nexdev_bossmenu
         ORDER BY id ASC
     ]]) or {}
     for _, r in ipairs(rows) do
@@ -113,29 +113,29 @@ end
 local function broadcastLocations()
     local list = getAllLocations()
     for _, src in ipairs(GetPlayers()) do
-        TriggerClientEvent('nex_bossmenu:syncLocations', tonumber(src), list)
+        TriggerClientEvent('nexdev_bossmenu:syncLocations', tonumber(src), list)
     end
-    print(('^3[nex_bossmenu] Broadcast %d location(s) to %d player(s)^7'):format(#list, #GetPlayers()))
+    print(('^3[nexdev_bossmenu] Broadcast %d location(s) to %d player(s)^7'):format(#list, #GetPlayers()))
 end
 
-RegisterNetEvent('nex_bossmenu:requestLocations', function()
+RegisterNetEvent('nexdev_bossmenu:requestLocations', function()
     local src = source
-    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
+    TriggerClientEvent('nexdev_bossmenu:syncLocations', src, getAllLocations())
 end)
 
 -- Fan out a fresh location list on player load / job change so a player who
 -- just got promoted sees the marker without a /restart.
 AddEventHandler('esx:playerLoaded', function(src)
-    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
+    TriggerClientEvent('nexdev_bossmenu:syncLocations', src, getAllLocations())
 end)
 AddEventHandler('esx:setJob', function(src)
-    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
+    TriggerClientEvent('nexdev_bossmenu:syncLocations', src, getAllLocations())
 end)
 AddEventHandler('QBCore:Server:OnPlayerLoaded', function()
-    TriggerClientEvent('nex_bossmenu:syncLocations', source, getAllLocations())
+    TriggerClientEvent('nexdev_bossmenu:syncLocations', source, getAllLocations())
 end)
 AddEventHandler('QBCore:Server:OnJobUpdate', function(src)
-    TriggerClientEvent('nex_bossmenu:syncLocations', src, getAllLocations())
+    TriggerClientEvent('nexdev_bossmenu:syncLocations', src, getAllLocations())
 end)
 AddEventHandler('qbx_core:server:onJobUpdate', function()
     -- jobs catalogue changed; rebroadcast labels.
@@ -147,22 +147,22 @@ end)
 -- ---------------------------------------------------------------------------
 
 -- Authoritative job lookup. The client polls this every couple seconds.
-lib.callback.register('nex_bossmenu:getMyJob', function(source)
+lib.callback.register('nexdev_bossmenu:getMyJob', function(source)
     return Bridge.GetPlayerJob(source)
 end)
 
-lib.callback.register('nex_bossmenu:isBoss', function(source, jobName)
+lib.callback.register('nexdev_bossmenu:isBoss', function(source, jobName)
     return Bridge.IsBoss(source, jobName)
 end)
 
 -- ---------------------------------------------------------------------------
 -- Admin placement
 -- ---------------------------------------------------------------------------
-lib.callback.register('nex_bossmenu:isAdmin', function(source)
+lib.callback.register('nexdev_bossmenu:isAdmin', function(source)
     return Bridge.IsAdmin(source)
 end)
 
-lib.callback.register('nex_bossmenu:listJobs', function(source)
+lib.callback.register('nexdev_bossmenu:listJobs', function(source)
     if not Bridge.IsAdmin(source) then return {} end
     local jobs = Bridge.GetAllJobs() or {}
     local out = {}
@@ -176,7 +176,7 @@ lib.callback.register('nex_bossmenu:listJobs', function(source)
     return out
 end)
 
-lib.callback.register('nex_bossmenu:listLocations', function(source)
+lib.callback.register('nexdev_bossmenu:listLocations', function(source)
     if not Bridge.IsAdmin(source) then return {} end
     return getAllLocations()
 end)
@@ -200,7 +200,7 @@ local function sanitizeLabel(label)
     return label
 end
 
-RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords, opts)
+RegisterNetEvent('nexdev_bossmenu:adminAdd', function(jobName, coords, opts)
     local src = source
     if not Bridge.IsAdmin(src) then return end
     if (Config.JobBlacklist or {})[jobName] or not Bridge.JobExists(jobName) then
@@ -217,24 +217,24 @@ RegisterNetEvent('nex_bossmenu:adminAdd', function(jobName, coords, opts)
     local icon  = sanitizeIcon(opts.icon)
 
     local newId = MySQL.insert.await(
-        'INSERT INTO nex_bossmenu (job_name, x, y, z, label, icon) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO nexdev_bossmenu (job_name, x, y, z, label, icon) VALUES (?, ?, ?, ?, ?, ?)',
         { jobName, coords.x + 0.0, coords.y + 0.0, coords.z + 0.0, label, icon }
     )
 
-    print(('^2[nex_bossmenu] %s placed location #%d for "%s"^7')
+    print(('^2[nexdev_bossmenu] %s placed location #%d for "%s"^7')
         :format(GetPlayerName(src) or src, newId or -1, jobName))
     broadcastLocations()
     Bridge.Notify(src, L('notify.placed', label, newId or -1), 'success')
 end)
 
-RegisterNetEvent('nex_bossmenu:adminUpdate', function(id, patch)
+RegisterNetEvent('nexdev_bossmenu:adminUpdate', function(id, patch)
     local src = source
     if not Bridge.IsAdmin(src) then return end
     id = tonumber(id)
     if not id or type(patch) ~= 'table' then return end
 
     local existing = MySQL.single.await(
-        'SELECT job_name AS job, x, y, z, label, icon FROM nex_bossmenu WHERE id = ?',
+        'SELECT job_name AS job, x, y, z, label, icon FROM nexdev_bossmenu WHERE id = ?',
         { id }
     )
     if not existing then
@@ -271,23 +271,23 @@ RegisterNetEvent('nex_bossmenu:adminUpdate', function(id, patch)
     end
 
     MySQL.update.await(
-        'UPDATE nex_bossmenu SET job_name = ?, x = ?, y = ?, z = ?, label = ?, icon = ? WHERE id = ?',
+        'UPDATE nexdev_bossmenu SET job_name = ?, x = ?, y = ?, z = ?, label = ?, icon = ? WHERE id = ?',
         { jobName, x, y, z, label, icon, id }
     )
 
-    print(('^2[nex_bossmenu] %s updated location #%d (job=%s)^7')
+    print(('^2[nexdev_bossmenu] %s updated location #%d (job=%s)^7')
         :format(GetPlayerName(src) or src, id, jobName))
     broadcastLocations()
     Bridge.Notify(src, L('notify.updated', id), 'success')
 end)
 
-RegisterNetEvent('nex_bossmenu:adminRemove', function(id)
+RegisterNetEvent('nexdev_bossmenu:adminRemove', function(id)
     local src = source
     if not Bridge.IsAdmin(src) then return end
     id = tonumber(id)
     if not id then return end
 
-    local affected = MySQL.update.await('DELETE FROM nex_bossmenu WHERE id = ?', { id })
+    local affected = MySQL.update.await('DELETE FROM nexdev_bossmenu WHERE id = ?', { id })
     if affected and affected > 0 then
         broadcastLocations()
         Bridge.Notify(src, L('notify.removed', id), 'success')
@@ -299,21 +299,21 @@ end)
 -- ---------------------------------------------------------------------------
 -- Boss actions
 -- ---------------------------------------------------------------------------
-lib.callback.register('nex_bossmenu:openRequest', function(source, jobName)
+lib.callback.register('nexdev_bossmenu:openRequest', function(source, jobName)
     return Bridge.IsBoss(source, jobName)
 end)
 
-lib.callback.register('nex_bossmenu:getBalance', function(source, jobName)
+lib.callback.register('nexdev_bossmenu:getBalance', function(source, jobName)
     if not Bridge.IsBoss(source, jobName) then return 0 end
     return Bridge.GetSocietyBalance(jobName)
 end)
 
-lib.callback.register('nex_bossmenu:getJobGrades', function(source, jobName)
+lib.callback.register('nexdev_bossmenu:getJobGrades', function(source, jobName)
     if not Bridge.IsBoss(source, jobName) then return {} end
     return Bridge.GetJobGrades(jobName)
 end)
 
-lib.callback.register('nex_bossmenu:withdraw', function(source, jobName, amount)
+lib.callback.register('nexdev_bossmenu:withdraw', function(source, jobName, amount)
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 or amount > (Config.MaxTransaction or math.huge) then
         return false, L('error.invalid_amount')
@@ -333,7 +333,7 @@ lib.callback.register('nex_bossmenu:withdraw', function(source, jobName, amount)
     return true, L('notify.withdrew', amount)
 end)
 
-lib.callback.register('nex_bossmenu:deposit', function(source, jobName, amount)
+lib.callback.register('nexdev_bossmenu:deposit', function(source, jobName, amount)
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 or amount > (Config.MaxTransaction or math.huge) then
         return false, L('error.invalid_amount')
@@ -354,7 +354,7 @@ lib.callback.register('nex_bossmenu:deposit', function(source, jobName, amount)
     return true, L('notify.deposited', amount)
 end)
 
-lib.callback.register('nex_bossmenu:getEmployees', function(source, jobName)
+lib.callback.register('nexdev_bossmenu:getEmployees', function(source, jobName)
     if not Bridge.IsBoss(source, jobName) then return {} end
     return Bridge.GetEmployees(jobName)
 end)
@@ -392,12 +392,12 @@ local function findOnlinePlayerForBoss(source, jobName)
     return list
 end
 
-lib.callback.register('nex_bossmenu:getOnlineCandidates', function(source, jobName)
+lib.callback.register('nexdev_bossmenu:getOnlineCandidates', function(source, jobName)
     if not Bridge.IsBoss(source, jobName) then return {} end
     return findOnlinePlayerForBoss(source, jobName) or {}
 end)
 
-lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
+lib.callback.register('nexdev_bossmenu:hire', function(source, jobName, identifier)
     if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
     if not Bridge.JobExists(jobName) then return false, L('error.unknown_job') end
 
@@ -416,7 +416,7 @@ lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
 
     local ok, err = Bridge.SetJob(targetSrc, jobName, 0)
     if not ok then
-        print(('^1[nex_bossmenu] hire failed on %s for %s -> %s : %s^7')
+        print(('^1[nexdev_bossmenu] hire failed on %s for %s -> %s : %s^7')
             :format(Bridge.Framework(), Bridge.GetName(target), jobName, tostring(err)))
         return false, err or L('error.hire_failed')
     end
@@ -426,13 +426,13 @@ lib.callback.register('nex_bossmenu:hire', function(source, jobName, identifier)
     -- this is belt-and-braces.
     Bridge.SavePlayer(targetSrc)
 
-    print(('^2[nex_bossmenu] %s hired %s into %s (%s)^7')
+    print(('^2[nexdev_bossmenu] %s hired %s into %s (%s)^7')
         :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(target), jobName, Bridge.Framework()))
     Bridge.Notify(targetSrc, L('notify.hired_you', Bridge.GetJobLabel(jobName)), 'success')
     return true, L('notify.hired', Bridge.GetName(target))
 end)
 
-lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
+lib.callback.register('nexdev_bossmenu:fire', function(source, jobName, identifier)
     if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
 
     -- A boss can't fire themselves. The Employees list happily shows them
@@ -485,12 +485,12 @@ lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
         -- routes through setJob('unemployed', 0) internally.
         local ok, err = Bridge.RemoveFromJob(onlineSrc, jobName)
         if not ok then
-            print(('^1[nex_bossmenu] fire failed on %s for %s from %s : %s^7')
+            print(('^1[nexdev_bossmenu] fire failed on %s for %s from %s : %s^7')
                 :format(Bridge.Framework(), Bridge.GetName(online), jobName, tostring(err)))
             return false, err or L('error.fire_failed')
         end
         Bridge.SavePlayer(onlineSrc)
-        print(('^2[nex_bossmenu] %s fired %s from %s (%s)^7')
+        print(('^2[nexdev_bossmenu] %s fired %s from %s (%s)^7')
             :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), Bridge.GetName(online), jobName, Bridge.Framework()))
         Bridge.Notify(onlineSrc, L('notify.fired_you', Bridge.GetJobLabel(jobName)), 'inform')
         return true, L('notify.fired', Bridge.GetName(online))
@@ -498,12 +498,12 @@ lib.callback.register('nex_bossmenu:fire', function(source, jobName, identifier)
 
     local ok = Bridge.SetJobOffline(identifier, 'unemployed', 0)
     if not ok then return false, L('error.offline_fire_failed') end
-    print(('^2[nex_bossmenu] %s fired offline %s from %s (%s)^7')
+    print(('^2[nexdev_bossmenu] %s fired offline %s from %s (%s)^7')
         :format(Bridge.GetName(Bridge.GetPlayer(source) or {}), identifier, jobName, Bridge.Framework()))
     return true, L('notify.fired_offline')
 end)
 
-lib.callback.register('nex_bossmenu:promote', function(source, jobName, identifier, grade)
+lib.callback.register('nexdev_bossmenu:promote', function(source, jobName, identifier, grade)
     if not Bridge.IsBoss(source, jobName) then return false, L('error.not_authorized') end
     grade = tonumber(grade)
     if not grade then return false, L('error.invalid_grade') end

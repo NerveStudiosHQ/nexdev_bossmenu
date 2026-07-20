@@ -1,5 +1,5 @@
 -- ============================================================================
--- nex_bossmenu — NUI bridge (boss panel + admin placement panel)
+-- nexdev_bossmenu — NUI bridge (boss panel + admin placement panel)
 -- ============================================================================
 
 local uiVisible = false
@@ -27,16 +27,16 @@ end
 local function refreshBoss()
     if not activeJob then return end
 
-    local ok = lib.callback.await('nex_bossmenu:openRequest', false, activeJob)
+    local ok = lib.callback.await('nexdev_bossmenu:openRequest', false, activeJob)
     if not ok then
         Bridge.Notify(L('notify.not_boss'), 'error')
         closeUI()
         return
     end
 
-    local balance   = lib.callback.await('nex_bossmenu:getBalance', false, activeJob) or 0
-    local employees = lib.callback.await('nex_bossmenu:getEmployees', false, activeJob) or {}
-    local grades    = lib.callback.await('nex_bossmenu:getJobGrades', false, activeJob) or {}
+    local balance   = lib.callback.await('nexdev_bossmenu:getBalance', false, activeJob) or 0
+    local employees = lib.callback.await('nexdev_bossmenu:getEmployees', false, activeJob) or {}
+    local grades    = lib.callback.await('nexdev_bossmenu:getJobGrades', false, activeJob) or {}
 
     send('boss:data', {
         balance   = balance,
@@ -50,7 +50,7 @@ end
 function OpenBossMenu(jobName, label, icon)
     if uiVisible then closeUI() end
 
-    local ok = lib.callback.await('nex_bossmenu:openRequest', false, jobName)
+    local ok = lib.callback.await('nexdev_bossmenu:openRequest', false, jobName)
     if not ok then
         Bridge.Notify(L('notify.not_boss'), 'error')
         return false
@@ -86,7 +86,7 @@ end)
 
 RegisterNUICallback('boss:withdraw', function(data, cb)
     local amount = tonumber(data and data.amount) or 0
-    local ok, msg = lib.callback.await('nex_bossmenu:withdraw', false, activeJob, amount)
+    local ok, msg = lib.callback.await('nexdev_bossmenu:withdraw', false, activeJob, amount)
     Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -94,7 +94,7 @@ end)
 
 RegisterNUICallback('boss:deposit', function(data, cb)
     local amount = tonumber(data and data.amount) or 0
-    local ok, msg = lib.callback.await('nex_bossmenu:deposit', false, activeJob, amount)
+    local ok, msg = lib.callback.await('nexdev_bossmenu:deposit', false, activeJob, amount)
     Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -104,7 +104,7 @@ RegisterNUICallback('boss:promote', function(data, cb)
     local identifier = data and data.identifier
     local grade = tonumber(data and data.grade)
     if not identifier or not grade then return cb({ ok = false, msg = L('error.bad_input') }) end
-    local ok, msg = lib.callback.await('nex_bossmenu:promote', false, activeJob, identifier, grade)
+    local ok, msg = lib.callback.await('nexdev_bossmenu:promote', false, activeJob, identifier, grade)
     Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -113,21 +113,21 @@ end)
 RegisterNUICallback('boss:fire', function(data, cb)
     local identifier = data and data.identifier
     if not identifier then return cb({ ok = false, msg = L('error.bad_input') }) end
-    local ok, msg = lib.callback.await('nex_bossmenu:fire', false, activeJob, identifier)
+    local ok, msg = lib.callback.await('nexdev_bossmenu:fire', false, activeJob, identifier)
     Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
 end)
 
 RegisterNUICallback('boss:hireList', function(_, cb)
-    local list = lib.callback.await('nex_bossmenu:getOnlineCandidates', false, activeJob) or {}
+    local list = lib.callback.await('nexdev_bossmenu:getOnlineCandidates', false, activeJob) or {}
     cb({ ok = true, players = list })
 end)
 
 RegisterNUICallback('boss:hire', function(data, cb)
     local identifier = data and data.identifier
     if not identifier then return cb({ ok = false, msg = L('error.bad_input') }) end
-    local ok, msg = lib.callback.await('nex_bossmenu:hire', false, activeJob, identifier)
+    local ok, msg = lib.callback.await('nexdev_bossmenu:hire', false, activeJob, identifier)
     Bridge.Notify(msg or (ok and L('notify.done') or L('notify.failed')), ok and 'success' or 'error')
     refreshBoss()
     cb({ ok = ok, msg = msg })
@@ -139,8 +139,8 @@ end)
 local adminVisible = false
 
 local function refreshAdmin()
-    local jobs = lib.callback.await('nex_bossmenu:listJobs', false) or {}
-    local locations = lib.callback.await('nex_bossmenu:listLocations', false) or {}
+    local jobs = lib.callback.await('nexdev_bossmenu:listJobs', false) or {}
+    local locations = lib.callback.await('nexdev_bossmenu:listLocations', false) or {}
     local pcoords = GetEntityCoords(PlayerPedId())
     for _, l in ipairs(locations) do
         l.distance = #(pcoords - vector3(l.x, l.y, l.z))
@@ -150,7 +150,7 @@ local function refreshAdmin()
 end
 
 local function openAdminPanel()
-    local ok = lib.callback.await('nex_bossmenu:isAdmin', false)
+    local ok = lib.callback.await('nexdev_bossmenu:isAdmin', false)
     if not ok then
         Bridge.Notify(L('notify.not_authorized'), 'error')
         return
@@ -182,7 +182,7 @@ RegisterNUICallback('admin:place', function(data, cb)
         label = data and data.label,
         icon  = data and data.icon,
     }
-    TriggerServerEvent('nex_bossmenu:adminAdd', jobName, { x = coords.x, y = coords.y, z = coords.z }, opts)
+    TriggerServerEvent('nexdev_bossmenu:adminAdd', jobName, { x = coords.x, y = coords.y, z = coords.z }, opts)
     -- The server broadcasts the new list; refresh after a beat.
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
@@ -203,7 +203,7 @@ RegisterNUICallback('admin:update', function(data, cb)
         patch.coords = data.coords
     end
 
-    TriggerServerEvent('nex_bossmenu:adminUpdate', id, patch)
+    TriggerServerEvent('nexdev_bossmenu:adminUpdate', id, patch)
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
 end)
@@ -211,7 +211,7 @@ end)
 RegisterNUICallback('admin:delete', function(data, cb)
     local id = tonumber(data and data.id)
     if not id then return cb({ ok = false, msg = L('error.bad_id') }) end
-    TriggerServerEvent('nex_bossmenu:adminRemove', id)
+    TriggerServerEvent('nexdev_bossmenu:adminRemove', id)
     SetTimeout(400, refreshAdmin)
     cb({ ok = true })
 end)
@@ -220,12 +220,12 @@ RegisterNUICallback('admin:teleport', function(data, cb)
     local id = tonumber(data and data.id)
     if not id then return cb({ ok = false }) end
     -- Re-verify admin server-side at action time.
-    local isAdmin = lib.callback.await('nex_bossmenu:isAdmin', false)
+    local isAdmin = lib.callback.await('nexdev_bossmenu:isAdmin', false)
     if not isAdmin then
         Bridge.Notify(L('notify.not_authorized'), 'error')
         return cb({ ok = false })
     end
-    local locations = lib.callback.await('nex_bossmenu:listLocations', false) or {}
+    local locations = lib.callback.await('nexdev_bossmenu:listLocations', false) or {}
     for _, l in ipairs(locations) do
         if l.id == id then
             local ped = PlayerPedId()

@@ -12,10 +12,10 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
 };
 
 const CLASS: Record<Variant, string> = {
-  primary: 'nex-btn-primary',
-  secondary: 'nex-btn',
-  ghost: 'nex-btn-ghost',
-  danger: 'nex-btn-danger',
+  primary: 'ox-btn-primary',
+  secondary: 'ox-btn',
+  ghost: 'ox-btn-ghost',
+  danger: 'ox-btn-danger',
 };
 
 export default function Button({

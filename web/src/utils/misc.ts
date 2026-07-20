@@ -9,7 +9,7 @@ export const isEnvBrowser = (): boolean => !(window as any).invokeNative;
 // via ox_lib and notifies the user. Dev preview falls back to window.open.
 export const openExternal = (url: string): void => {
   if ((window as any).invokeNative) {
-    void fetch(`https://${(window as any).GetParentResourceName?.() ?? 'nex_bossmenu'}/openUrl`, {
+    void fetch(`https://${(window as any).GetParentResourceName?.() ?? 'nexdev_bossmenu'}/openUrl`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify({ url }),

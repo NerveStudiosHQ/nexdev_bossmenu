@@ -112,12 +112,18 @@
       "hire_nearby": "Jugadores dentro de la distancia de contratación.",
       "no_candidates_title": "No hay candidatos cerca",
       "no_candidates_body": "Pídeles que se pongan a tu lado y actualiza.",
-      "hire": "Contratar"
+      "hire": "Contratar",
+      "treasury": "Tesorería",
+      "salary": "Salario",
+      "online_count": "%s en línea",
+      "search_employees": "Buscar empleados…",
+      "search_candidates": "Buscar jugadores cercanos…",
+      "roster": "Plantilla"
     },
     "admin": {
       "title": "Administración del Menú de Jefe",
       "subtitle": "Coloca y gestiona los puntos de acceso al menú de jefe",
-      "badge": "ADMIN",
+      "badge": "Admin",
       "place_title": "Colocar en mi posición",
       "place_desc": "Coloca aquí un marcador para el trabajo seleccionado.",
       "no_jobs": "No hay trabajos disponibles",

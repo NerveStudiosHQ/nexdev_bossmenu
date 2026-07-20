@@ -2,10 +2,10 @@ fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
 
-name 'nex_bossmenu'
-author 'NEX.dev (donk, wreckz, 6disr)'
+name 'nexdev_bossmenu'
+author 'NEX.dev (donk, 6disr)'
 description 'Multi-framework boss menu (ESX / QBCore / QBX) with DB-driven access points and a React/Tailwind NUI.'
-version '1.0.5'
+version '1.0.0'
 
 shared_scripts {
     '@ox_lib/init.lua',

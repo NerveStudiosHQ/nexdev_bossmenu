@@ -1,7 +1,7 @@
 -- Auto-imported by server/main.lua on resource start.
 -- Kept here for manual reference / disaster recovery.
 
-CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
+CREATE TABLE IF NOT EXISTS `nexdev_bossmenu` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `job_name` VARCHAR(60) NOT NULL,
     `x` DOUBLE NOT NULL,
@@ -10,5 +10,5 @@ CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
     `label` VARCHAR(80) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_nex_bossmenu_job` (`job_name`)
+    INDEX `idx_nexdev_bossmenu_job` (`job_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

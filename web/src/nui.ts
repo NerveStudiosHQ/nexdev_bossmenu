@@ -4,7 +4,7 @@
 
 export const resourceName = (): string => {
   // GetParentResourceName is injected by CEF in-game; absent in the browser.
-  return (window as any).GetParentResourceName?.() ?? 'nex_bossmenu';
+  return (window as any).GetParentResourceName?.() ?? 'nexdev_bossmenu';
 };
 
 export async function fetchNui<T = unknown>(action: string, data: Record<string, unknown> = {}): Promise<T> {

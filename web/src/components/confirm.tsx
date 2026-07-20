@@ -78,16 +78,10 @@ function ConfirmRoot({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.14, ease: 'easeIn' } }}
             transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
-            className="relative w-[440px] max-w-[92vw] bg-gradient-panel rounded-nex-lg overflow-hidden text-nex-text"
-            style={{
-              boxShadow: opts.danger
-                ? '0 30px 60px -12px rgba(0,0,0,0.85), 0 0 0 1px rgba(248,113,113,0.30), 0 0 40px -8px rgba(248,113,113,0.40), inset 0 1px 0 rgba(255,255,255,0.05)'
-                : '0 30px 60px -12px rgba(0,0,0,0.85), 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.18), 0 0 40px -8px rgb(var(--nex-accent-rgb) / 0.18), inset 0 1px 0 rgba(255,255,255,0.05)',
-            }}
+            className="relative w-[440px] max-w-[92vw] ox-panel overflow-hidden"
+            style={opts.danger ? { borderColor: 'rgba(248,113,113,0.35)' } : undefined}
           >
-            <span className={`absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent ${opts.danger ? 'via-nex-danger' : 'via-nex-accent'} to-transparent pointer-events-none`} />
-
-            <button onClick={() => close(false)} className="absolute top-3 right-3 nex-btn-ghost p-1.5">
+            <button onClick={() => close(false)} className="absolute top-3 right-3 ox-btn-ghost p-1.5">
               <FiX className="w-4 h-4" />
             </button>
 
@@ -97,31 +91,28 @@ function ConfirmRoot({
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 20, delay: 0.05 }}
                 className={[
-                  'mx-auto w-12 h-12 rounded-full flex items-center justify-center mb-4',
-                  opts.danger ? 'bg-nex-danger-dim text-nex-danger' : 'bg-nex-accent-dim text-nex-accent-soft',
+                  'mx-auto w-12 h-12 rounded-full flex items-center justify-center mb-4 border',
+                  opts.danger
+                    ? 'bg-red-500/10 text-red-300 border-red-500/30'
+                    : 'bg-[#25262b] text-white border-[#373a40]',
                 ].join(' ')}
-                style={{
-                  boxShadow: opts.danger
-                    ? '0 0 24px -2px rgba(248,113,113,0.45), inset 0 0 0 1px rgba(248,113,113,0.30)'
-                    : '0 0 24px -2px rgb(var(--nex-accent-rgb) / 0.30), inset 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.20)',
-                }}
               >
                 {opts.danger ? <FiAlertTriangle className="w-5 h-5" /> : <FiHelpCircle className="w-5 h-5" />}
               </motion.div>
 
-              <h3 className="text-[15px] font-semibold text-nex-bright tracking-tight">{opts.title}</h3>
+              <h3 className="text-[16px] font-bold text-white tracking-tight">{opts.title}</h3>
               {opts.body && (
-                <p className="text-[12px] text-nex-subtle mt-2 leading-relaxed whitespace-pre-line">{opts.body}</p>
+                <p className="text-[13px] text-zinc-400 mt-2 leading-relaxed whitespace-pre-line">{opts.body}</p>
               )}
             </div>
 
-            <div className="px-5 pb-5 flex gap-2">
-              <button onClick={() => close(false)} className="nex-btn flex-1">
+            <div className="px-5 pb-5 flex gap-2.5">
+              <button onClick={() => close(false)} className="ox-btn flex-1">
                 {opts.cancelLabel ?? t('common.cancel')}
               </button>
               <button
                 onClick={() => close(true)}
-                className={(opts.danger ? 'nex-btn-danger' : 'nex-btn-primary') + ' flex-1'}
+                className={(opts.danger ? 'ox-btn-danger' : 'ox-btn-primary') + ' flex-1'}
                 autoFocus
               >
                 {opts.confirmLabel ?? t('common.confirm')}

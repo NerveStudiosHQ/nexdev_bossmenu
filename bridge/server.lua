@@ -1,5 +1,5 @@
 -- ============================================================================
--- nex_bossmenu — Server Bridge (framework-agnostic)
+-- nexdev_bossmenu — Server Bridge (framework-agnostic)
 -- ============================================================================
 -- Detects qbx_core / qb-core / es_extended and exposes a unified API for the
 -- rest of the resource. Every function returns nil / false / 0 if the
@@ -63,9 +63,9 @@ CreateThread(function()
     Wait(200)
     detectFramework()
     if not framework then
-        print('^1[nex_bossmenu] No supported framework detected (qbx_core / qb-core / es_extended). Resource will idle.^7')
+        print('^1[nexdev_bossmenu] No supported framework detected (qbx_core / qb-core / es_extended). Resource will idle.^7')
     else
-        print(('^2[nex_bossmenu] Framework: %s^7'):format(framework))
+        print(('^2[nexdev_bossmenu] Framework: %s^7'):format(framework))
     end
 end)
 

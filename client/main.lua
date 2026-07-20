@@ -1,5 +1,5 @@
 -- ============================================================================
--- nex_bossmenu — Client (markers, blips, server-job poll)
+-- nexdev_bossmenu — Client (markers, blips, server-job poll)
 -- ============================================================================
 -- Renders markers + blips for each location the player's job matches and
 -- delegates UI work to nui.lua.
@@ -52,7 +52,7 @@ local function rebuildBlips()
     end
 end
 
-RegisterNetEvent('nex_bossmenu:syncLocations', function(list)
+RegisterNetEvent('nexdev_bossmenu:syncLocations', function(list)
     Locations = list or {}
     rebuildBlips()
     if rebuildTargets then rebuildTargets() end
@@ -71,7 +71,7 @@ end)
 CreateThread(function()
     local lastName, lastGrade
     while true do
-        local job = lib.callback.await('nex_bossmenu:getMyJob', false)
+        local job = lib.callback.await('nexdev_bossmenu:getMyJob', false)
         CachedJob = job
         if Bridge and Bridge.SetJob then Bridge.SetJob(job) end
 
@@ -79,7 +79,7 @@ CreateThread(function()
         local grade = job and job.grade or nil
         if name ~= lastName or grade ~= lastGrade then
             lastName, lastGrade = name, grade
-            TriggerServerEvent('nex_bossmenu:requestLocations')
+            TriggerServerEvent('nexdev_bossmenu:requestLocations')
             rebuildBlips()
             if rebuildTargets then rebuildTargets() end
         end
@@ -208,7 +208,7 @@ function clearTargets()
     TargetZones = {}
 end
 
-local function zoneName(loc) return ('nex_bossmenu:%d'):format(loc.id) end
+local function zoneName(loc) return ('nexdev_bossmenu:%d'):format(loc.id) end
 
 function rebuildTargets()
     if resolvedMode() ~= 'target' then

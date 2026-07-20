@@ -1,5 +1,5 @@
 -- ============================================================================
--- nex_bossmenu — Client Bridge
+-- nexdev_bossmenu — Client Bridge
 -- ============================================================================
 -- The client bridge is intentionally thin: it doesn't trust local player data
 -- to decide who's a boss because some custom job managers fail to fire

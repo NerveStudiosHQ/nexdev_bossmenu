@@ -1,4 +1,4 @@
-# nex_bossmenu
+# nexdev_bossmenu
 
 Multi-framework boss menu for FiveM. Drop placeable, DB-driven access points
 on the map, gate them by job + boss grade, and let bosses manage their
@@ -64,11 +64,11 @@ Optional:
 
 ## Installation
 
-1. Drop the folder into `resources/[assets]/nex_bossmenu`.
+1. Drop the folder into `resources/[assets]/nexdev_bossmenu`.
 2. Import `install/boss_menu.sql` into your database
    *(or just start the resource — it bootstraps the schema on first boot
    and migrates the legacy `boss_menu_locations` table automatically)*.
-3. Add `ensure nex_bossmenu` to your `server.cfg`, **after** your framework
+3. Add `ensure nexdev_bossmenu` to your `server.cfg`, **after** your framework
    core and after `ox_lib` / `oxmysql`.
 4. Edit `config.lua` as needed (see below).
 5. Restart the server, log in as an admin, run `/bossmenu_admin`, and place
@@ -218,10 +218,10 @@ chat command.
 
 ```lua
 -- Open the boss menu for the player's current job:
-exports.nex_bossmenu:openBossMenu()
+exports.nexdev_bossmenu:openBossMenu()
 
 -- Or for a specific job (label and icon are optional):
-exports.nex_bossmenu:openBossMenu('police', 'LSPD', 'shield')
+exports.nexdev_bossmenu:openBossMenu('police', 'LSPD', 'shield')
 ```
 
 Returns `true` if the menu opened, `false` if no job could be resolved or
@@ -255,7 +255,7 @@ add_ace group.admin bossmenu.admin allow
 Single table:
 
 ```sql
-CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
+CREATE TABLE IF NOT EXISTS `nexdev_bossmenu` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `job_name` VARCHAR(60) NOT NULL,
     `x` DOUBLE NOT NULL,
@@ -264,12 +264,12 @@ CREATE TABLE IF NOT EXISTS `nex_bossmenu` (
     `label` VARCHAR(80) DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_nex_bossmenu_job` (`job_name`)
+    INDEX `idx_nexdev_bossmenu_job` (`job_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 ```
 
 If you upgraded from the original 3.x build, the resource will atomically
-`RENAME TABLE boss_menu_locations TO nex_bossmenu` on first boot — your
+`RENAME TABLE boss_menu_locations TO nexdev_bossmenu` on first boot — your
 placed markers carry over with no manual SQL.
 
 The schema bootstrap also handles the older pre-4.0 layout that didn't have
@@ -337,7 +337,7 @@ a success.
 
 Your society backend (Renewed-Banking / qb-management) isn't started or
 doesn't recognise the job. Make sure the banking resource started **before**
-nex_bossmenu (load order matters because the export check happens at the
+nexdev_bossmenu (load order matters because the export check happens at the
 first balance call, not at boot).
 
 **Markers don't appear after promoting someone mid-session**
@@ -352,9 +352,9 @@ default). Lower it if you want faster reaction, raise it to save callbacks.
 On boot you should see:
 
 ```
-[nex_bossmenu] Framework: qbx          -- detected core
-[nex_bossmenu] Schema ready.           -- DB ready
-[nex_bossmenu] Migrated `boss_menu_locations` -> `nex_bossmenu`.   -- if 3.x upgrade
+[nexdev_bossmenu] Framework: qbx          -- detected core
+[nexdev_bossmenu] Schema ready.           -- DB ready
+[nexdev_bossmenu] Migrated `boss_menu_locations` -> `nexdev_bossmenu`.   -- if 3.x upgrade
 ```
 
 Hire / fire / promote each log a single line with framework, actor, and
@@ -365,4 +365,4 @@ misconfig surfaces immediately instead of being swallowed.
 
 ## Credits
 
-NEX Development | Donk
+NEX.dev | Donk

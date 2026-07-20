@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **nex_bossmenu** are documented here. The top entry is what
+All notable changes to **nexdev_bossmenu** are documented here. The top entry is what
 gets published to the GitHub release and the Discord announcement, so keep it
 curated. Format follows [Keep a Changelog](https://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](https://semver.org/).
