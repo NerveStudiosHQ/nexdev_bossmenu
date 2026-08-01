@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════
---   NEX Boss Menu — Localization (shared)
+--   NEX.dev Boss Menu — Localization (shared)
 -- ════════════════════════════════════════════════════════════════════════════
 --   Loads locales/<Config.Locale>.json and exposes a global L(key, ...) used
 --   throughout the resource on both the client and the server. English (en)
